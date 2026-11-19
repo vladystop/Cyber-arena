@@ -254,22 +254,14 @@
     color: #fff;
   }
 
-  /* Jump & Crouch buttons above fire pad */
-  #move-action-cluster {
+  /* Независимые перетаскиваемые кнопки прыжка и приседания */
+  .move-circle-btn {
     position: fixed;
-    right: max(22px, env(safe-area-inset-right));
-    bottom: max(168px, calc(env(safe-area-inset-bottom) + 162px));
+    transform: translate(-50%, -50%);
     z-index: 14;
     pointer-events: auto;
-    display: none;
-    align-items: center;
-    gap: 10px;
-  }
-  #move-action-cluster.active { display: flex; }
-
-  .move-circle-btn {
-    width: 52px;
-    height: 52px;
+    width: 54px;
+    height: 54px;
     border-radius: 50%;
     background: rgba(12, 16, 28, 0.84);
     backdrop-filter: blur(8px);
@@ -278,21 +270,124 @@
     color: #fff;
     font-size: 20px;
     font-weight: 900;
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    transition: background 0.15s ease, border-color 0.15s ease;
   }
-  .move-circle-btn:active {
-    transform: scale(0.92);
-    background: rgba(0, 229, 255, 0.3);
-  }
+  .move-circle-btn.active { display: flex; }
+  .move-circle-btn:active { background: rgba(0, 229, 255, 0.3); }
   .move-circle-btn.crouch-active {
     background: rgba(0, 230, 118, 0.28);
     border-color: #00E676;
     box-shadow: 0 0 16px rgba(0, 230, 118, 0.55);
+  }
+
+  /* Кнопка ЭМИ-оглушения для босса ближнего боя */
+  #btn-emp {
+    width: 48px;
+    height: 44px;
+    border-radius: 13px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-color: #00E5FF;
+    background: rgba(0, 229, 255, 0.2);
+    color: #00E5FF;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+  }
+  #btn-emp.cooling {
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(12, 16, 28, 0.8);
+    color: var(--muted);
+    box-shadow: none;
+  }
+
+  /* Подсказка состояния щита / оглушения босса ближнего боя */
+  #boss-stun-banner {
+    position: fixed;
+    left: 50%;
+    top: max(12px, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    z-index: 16;
+    pointer-events: none;
+    background: rgba(16, 12, 28, 0.88);
+    border: 1.5px solid #FF3D57;
+    color: #FF8A80;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 5px 14px;
+    border-radius: 999px;
+    display: none;
+    box-shadow: 0 0 16px rgba(255, 61, 87, 0.4);
+    white-space: nowrap;
+  }
+  #boss-stun-banner.show { display: block; }
+  #boss-stun-banner.stunned {
+    border-color: #00E5FF;
+    color: #00E5FF;
+    background: rgba(0, 32, 48, 0.9);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.55);
+  }
+
+  /* Редактор управления (перетаскивание кнопок + чувствительность) */
+  #controls-editor-bar {
+    position: fixed;
+    left: 50%;
+    top: max(10px, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    z-index: 35;
+    pointer-events: auto;
+    background: rgba(11, 15, 26, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(0, 229, 255, 0.45);
+    border-radius: 16px;
+    padding: 10px 14px;
+    width: min(470px, 92vw);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  }
+  #controls-editor-bar.active { display: flex; }
+
+  .ctrl-slider-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+  #sens-slider {
+    flex: 1;
+    accent-color: #00E5FF;
+    height: 6px;
+  }
+  .ctrl-btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .edit-draggable {
+    pointer-events: auto !important;
+    cursor: grab !important;
+    outline: 2.5px dashed #FFD740 !important;
+    outline-offset: 4px;
+    z-index: 30 !important;
+    touch-action: none !important;
+  }
+  .edit-draggable.dragging {
+    cursor: grabbing !important;
+    outline-color: #00E676 !important;
+    filter: brightness(1.2);
   }
 
   /* Settings modal info rows */
@@ -396,11 +491,12 @@
     pointer-events: none;
   }
 
-  /* Compact Bottom-Right Fire + Aim Pad */
+  /* Compact Fire + Aim Pad (позиция настраивается в «Управлении») */
   #fire-zone-ring {
     position: fixed;
-    right: max(18px, env(safe-area-inset-right));
-    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 88%;
+    top: 79%;
+    transform: translate(-50%, -50%);
     width: 142px;
     height: 142px;
     border-radius: 50%;
@@ -728,20 +824,38 @@
   <button id="btn-exit-base">🚪 ВЫЙТИ В БОЙ</button>
 </div>
 
-<!-- Смена оружия, перезарядка и патроны рядом с кнопкой огня -->
+<div id="boss-stun-banner">🛡️ ЩИТ БОССА! Нажми ⚡ ЭМИ чтобы оглушить на 3с</div>
+
+<!-- Панель настройки управления (чувствительность + перетаскивание кнопок) -->
+<div id="controls-editor-bar">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <span style="font-size:13px; font-weight:900; color:#00E5FF;">🎮 НАСТРОЙКА УПРАВЛЕНИЯ</span>
+    <span style="font-size:10.5px; color:#FFD740; font-weight:800;">Перетаскивай кнопки пальцем</span>
+  </div>
+  <div class="ctrl-slider-row">
+    <span>Чувствительность</span>
+    <input type="range" id="sens-slider" min="0.4" max="2.5" step="0.05" value="1.0">
+    <span id="sens-val" style="color:#fff; min-width:38px; text-align:right;">1.00×</span>
+  </div>
+  <div class="ctrl-btn-row">
+    <button class="secondary-btn" id="btn-ctrl-reset" style="padding:8px 10px; font-size:12px;">↺ Сбросить</button>
+    <button class="primary-btn" id="btn-ctrl-save" style="padding:8px 10px; font-size:12px;">💾 Сохранить</button>
+  </div>
+</div>
+
+<!-- Смена оружия, ЭМИ-оглушение, перезарядка и патроны -->
 <div id="combat-weapon-cluster">
   <div class="ammo-pill-bottom" id="ammo-text">30/30</div>
   <div class="combat-btn-row">
+    <button class="combat-act-btn" id="btn-emp" title="ЭМИ-оглушение (3с)">⚡</button>
     <button class="combat-act-btn" id="btn-weapon">🔫 АВТОМАТ</button>
     <button class="combat-act-btn" id="btn-reload" title="Перезарядка">🔄</button>
   </div>
 </div>
 
-<!-- Кнопки прыжка и приседания -->
-<div id="move-action-cluster">
-  <button class="move-circle-btn" id="btn-crouch" title="Присесть">⬇️</button>
-  <button class="move-circle-btn" id="btn-jump" title="Прыжок">⬆️</button>
-</div>
+<!-- Независимые перетаскиваемые кнопки прыжка и приседания -->
+<button class="move-circle-btn" id="btn-crouch" title="Присесть">⬇️</button>
+<button class="move-circle-btn" id="btn-jump" title="Прыжок">⬆️</button>
 
 <div id="zone-hints">
   <div class="hint-pill">🕹 Левая сторона<br>ходьба</div>
@@ -871,6 +985,10 @@
         <div class="settings-row">
           <span>Звуковые эффекты</span>
           <button class="small-act-btn" id="btn-sound" style="min-width:96px;">🔊 ВКЛ</button>
+        </div>
+        <div class="settings-row">
+          <span>Управление и раскладка</span>
+          <button class="small-act-btn" id="btn-open-controls" style="min-width:116px; border-color:#00E5FF; color:#00E5FF;">🎮 УПРАВЛЕНИЕ</button>
         </div>
       </div>
 
@@ -1024,10 +1142,19 @@ function initGame() {
 
   // ===================== АВТОСОХРАНЕНИЕ =====================
   const SAVE_KEY = 'cyber_arena_vertical_3d_v1';
+  const DEFAULT_CONTROLS = {
+    sens: 1.0,
+    fire:   { xPct: 0.89, yPct: 0.78 },
+    jump:   { xPct: 0.93, yPct: 0.44 },
+    crouch: { xPct: 0.84, yPct: 0.44 }
+  };
+
   const DEFAULT_SAVE = {
     coins: 0, bestWave: 1, totalKills: 0,
     upgrades: { damage: 1, fireRate: 1, maxHp: 1, speed: 1, mag: 1 },
-    unlockedWeapons: ['rifle'], selectedWeapon: 'rifle'
+    unlockedWeapons: ['rifle'], selectedWeapon: 'rifle',
+    empUnlocked: false,
+    controls: JSON.parse(JSON.stringify(DEFAULT_CONTROLS))
   };
 
   let saveData = loadSave();
@@ -1036,6 +1163,7 @@ function initGame() {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return JSON.parse(JSON.stringify(DEFAULT_SAVE));
       const p = JSON.parse(raw);
+      const c = p.controls || {};
       return {
         coins: Number(p.coins) || 0,
         bestWave: Number(p.bestWave) || 1,
@@ -1048,7 +1176,14 @@ function initGame() {
           mag: Number(p.upgrades && p.upgrades.mag) || 1
         },
         unlockedWeapons: Array.isArray(p.unlockedWeapons) && p.unlockedWeapons.length ? p.unlockedWeapons : ['rifle'],
-        selectedWeapon: p.selectedWeapon || 'rifle'
+        selectedWeapon: p.selectedWeapon || 'rifle',
+        empUnlocked: Boolean(p.empUnlocked),
+        controls: {
+          sens: Number(c.sens) >= 0.4 && Number(c.sens) <= 2.5 ? Number(c.sens) : DEFAULT_CONTROLS.sens,
+          fire:   (c.fire && typeof c.fire.xPct === 'number') ? c.fire : { ...DEFAULT_CONTROLS.fire },
+          jump:   (c.jump && typeof c.jump.xPct === 'number') ? c.jump : { ...DEFAULT_CONTROLS.jump },
+          crouch: (c.crouch && typeof c.crouch.xPct === 'number') ? c.crouch : { ...DEFAULT_CONTROLS.crouch }
+        }
       };
     } catch (_) {
       return JSON.parse(JSON.stringify(DEFAULT_SAVE));
@@ -1068,45 +1203,47 @@ function initGame() {
     } catch (_) {}
   }
 
-  // ===================== ОРУЖИЕ И ПРОКАЧКА =====================
+  // ===================== ОРУЖИЕ И ПРОКАЧКА (ПЕРЕРАБОТАННЫЙ БАЛАНС) =====================
   const WEAPONS = {
     rifle: {
       id: 'rifle', name: '🔫 Автомат', short: '🔫 АВТОМАТ',
-      desc: 'Быстрый и точный • база 30 патр.', price: 0,
-      magSize: 30, fireRate: 0.135, damage: 26, pellets: 1,
-      spread: 0.013, recoil: 0.055, shake: 0.026, kickPitch: 0.014,
-      reloadTime: 1.2, color: 0x00e5ff
+      desc: 'Надёжный универсал • 30 патр.', price: 0,
+      magSize: 30, fireRate: 0.135, damage: 22, pellets: 1,
+      spread: 0.013, recoil: 0.055, shake: 0.025, kickPitch: 0.013,
+      reloadTime: 1.15, color: 0x00e5ff
     },
     shotgun: {
       id: 'shotgun', name: '💥 Дробовик', short: '💥 ДРОБОВИК',
-      desc: '6 дробин залпом • база 8 патр.', price: 150,
-      magSize: 8, fireRate: 0.62, damage: 22, pellets: 6,
-      spread: 0.072, recoil: 0.14, shake: 0.068, kickPitch: 0.042,
-      reloadTime: 1.45, color: 0xff9100
+      desc: '6 дробин в упор • топ по оглушённым', price: 220,
+      magSize: 8, fireRate: 0.68, damage: 18, pellets: 6,
+      spread: 0.078, recoil: 0.145, shake: 0.068, kickPitch: 0.042,
+      reloadTime: 1.5, color: 0xff9100
     },
     plasma: {
       id: 'plasma', name: '⚡ Плазмаган', short: '⚡ ПЛАЗМА',
-      desc: 'Мощные импульсы • база 24 патр.', price: 380,
-      magSize: 24, fireRate: 0.19, damage: 54, pellets: 1,
-      spread: 0.008, recoil: 0.07, shake: 0.036, kickPitch: 0.02,
-      reloadTime: 1.3, color: 0xd500f9
+      desc: 'Мощные импульсы • пробивает броню', price: 560,
+      magSize: 20, fireRate: 0.215, damage: 37, pellets: 1,
+      spread: 0.009, recoil: 0.075, shake: 0.036, kickPitch: 0.021,
+      reloadTime: 1.45, color: 0xd500f9
     }
   };
 
   const UPGRADE_META = [
-    { key: 'damage',   name: '🔥 Урон',      desc: '+18% урона',        baseCost: 40, step: 35, max: 10 },
-    { key: 'mag',      name: '📦 Магазин',   desc: '+20% патронов',     baseCost: 35, step: 30, max: 10 },
-    { key: 'fireRate', name: '⚡ Скорость',  desc: '+10% темп огня',    baseCost: 45, step: 40, max: 8  },
-    { key: 'maxHp',    name: '🛡️ Броня',     desc: '+25 макс. HP',      baseCost: 35, step: 30, max: 10 },
-    { key: 'speed',    name: '👟 Бег',       desc: '+8% скорости',      baseCost: 35, step: 30, max: 8  }
+    { key: 'damage',   name: '🔥 Урон',      desc: '+12% урона',        baseCost: 55, step: 50, max: 10 },
+    { key: 'mag',      name: '📦 Магазин',   desc: '+15% патронов',     baseCost: 45, step: 35, max: 10 },
+    { key: 'fireRate', name: '⚡ Скорость',  desc: '+7% темп огня',     baseCost: 60, step: 55, max: 8  },
+    { key: 'maxHp',    name: '🛡️ Броня',     desc: '+20 макс. HP',      baseCost: 45, step: 40, max: 10 },
+    { key: 'speed',    name: '👟 Бег',       desc: '+6% скорости',      baseCost: 45, step: 40, max: 8  }
   ];
 
   const getUpgradeCost = (m, lvl) => m.baseCost + (lvl - 1) * m.step;
-  const getMaxHp = () => 100 + (saveData.upgrades.maxHp - 1) * 25;
-  const getDamageMult = () => 1 + (saveData.upgrades.damage - 1) * 0.18;
-  const getFireRateMult = () => Math.pow(0.91, saveData.upgrades.fireRate - 1);
-  const getMoveSpeed = () => 6.8 * (1 + (saveData.upgrades.speed - 1) * 0.08);
-  const getMagSize = (key) => Math.round(WEAPONS[key].magSize * (1 + ((saveData.upgrades.mag || 1) - 1) * 0.2));
+  const getMaxHp = () => 100 + (saveData.upgrades.maxHp - 1) * 20;
+  const getDamageMult = () => 1 + (saveData.upgrades.damage - 1) * 0.12;
+  const getFireRateMult = () => Math.pow(0.935, saveData.upgrades.fireRate - 1);
+  const getMoveSpeed = () => 6.8 * (1 + (saveData.upgrades.speed - 1) * 0.06);
+  const getMagSize = (key) => Math.round(WEAPONS[key].magSize * (1 + ((saveData.upgrades.mag || 1) - 1) * 0.15));
+  const getEnemyHpScale = (w) => 1 + (w - 1) * 0.22 + Math.pow(Math.max(0, w - 3), 1.35) * 0.08;
+  const getEnemyDmgScale = (w) => 1 + (w - 1) * 0.11;
 
   // ===================== БЕЗОПАСНАЯ БАЗА (КООРДИНАТЫ НА КАРТЕ) =====================
   // База расположена на юге карты: x ∈ [-7.5, 7.5], z ∈ [28, 38]
@@ -1140,7 +1277,12 @@ function initGame() {
   let isReloading = false;
   let reloadTimer = 0;
   let fireCooldown = 0;
+  let empCooldown = 0;
+  const EMP_COOLDOWN_MAX = 15.0;
+  const EMP_PRICE = 280;
   let isFiring = false;
+  let bossSquadMode = 'none'; // 'ranged' | 'melee' | 'mixed'
+  let bossSquadCount = 0;
   let recoilAmt = 0;
   let camShake = 0;
   let muzzleTimer = 0;
@@ -1612,6 +1754,7 @@ function initGame() {
   const gridBlocked = new Uint8Array(GRID_N * GRID_N);
   const gridPit = new Uint8Array(GRID_N * GRID_N);
   const playerFlowDist = new Int16Array(GRID_N * GRID_N);
+  const playerSafeFlowDist = new Int16Array(GRID_N * GRID_N);
   const centerFlowDist = new Int16Array(GRID_N * GRID_N);
   const bfsQueue = new Int16Array(GRID_N * GRID_N);
 
@@ -1649,16 +1792,27 @@ function initGame() {
 
   const DIRS8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 
-  function isCellBlocked(idx, allowPit) {
-    return gridBlocked[idx] || (!allowPit && gridPit[idx]);
+  function isCellInGas(gx, gz) {
+    const wx = cellToWorld(gx), wz = cellToWorld(gz);
+    return Math.hypot(wx, wz) > zoneRadius - 1.2;
   }
 
-  function computeFlowField(distArr, targetPoints, allowPit = false) {
+  function isCellBlocked(idx, allowPit, avoidGas = false) {
+    if (gridBlocked[idx] || (!allowPit && gridPit[idx])) return true;
+    if (avoidGas) {
+      const gx = idx % GRID_N, gz = (idx - gx) / GRID_N;
+      if (isCellInGas(gx, gz)) return true;
+    }
+    return false;
+  }
+
+  function computeFlowField(distArr, targetPoints, allowPit = false, avoidGas = false) {
     distArr.fill(9999);
     let head = 0, tail = 0;
     for (let k = 0; k < targetPoints.length; k++) {
       const gx = worldToCell(targetPoints[k].x), gz = worldToCell(targetPoints[k].z);
       const idx = gx + gz * GRID_N;
+      if (avoidGas && isCellInGas(gx, gz)) continue;
       if (distArr[idx] > 0) { distArr[idx] = 0; bfsQueue[tail++] = idx; }
     }
     while (head < tail) {
@@ -1669,8 +1823,8 @@ function initGame() {
         const nx = cx + DIRS8[d][0], nz = cz + DIRS8[d][1];
         if (nx < 0 || nx >= GRID_N || nz < 0 || nz >= GRID_N) continue;
         const nIdx = nx + nz * GRID_N;
-        if (isCellBlocked(nIdx, allowPit) || distArr[nIdx] <= nextD) continue;
-        if (d >= 4 && (isCellBlocked(cx + nz * GRID_N, allowPit) || isCellBlocked(nx + cz * GRID_N, allowPit))) continue;
+        if (isCellBlocked(nIdx, allowPit, avoidGas) || distArr[nIdx] <= nextD) continue;
+        if (d >= 4 && (isCellBlocked(cx + nz * GRID_N, allowPit, avoidGas) || isCellBlocked(nx + cz * GRID_N, allowPit, avoidGas))) continue;
         distArr[nIdx] = nextD; bfsQueue[tail++] = nIdx;
       }
     }
@@ -1679,15 +1833,15 @@ function initGame() {
   computeFlowField(centerFlowDist, [{ x: 0, z: 0 }, { x: 0, z: 4 }, { x: 0, z: -4 }], false);
   let flowUpdateTimer = 0;
 
-  function sampleFlowDirection(distArr, wx, wz, allowPit = false) {
+  function sampleFlowDirection(distArr, wx, wz, allowPit = false, avoidGas = false) {
     const gx = worldToCell(wx), gz = worldToCell(wz);
     let bestD = distArr[gx + gz * GRID_N], bestX = wx, bestZ = wz;
     for (let d = 0; d < 8; d++) {
       const nx = gx + DIRS8[d][0], nz = gz + DIRS8[d][1];
       if (nx < 0 || nx >= GRID_N || nz < 0 || nz >= GRID_N) continue;
       const nIdx = nx + nz * GRID_N;
-      if (isCellBlocked(nIdx, allowPit)) continue;
-      if (d >= 4 && (isCellBlocked(gx + nz * GRID_N, allowPit) || isCellBlocked(nx + gz * GRID_N, allowPit))) continue;
+      if (isCellBlocked(nIdx, allowPit, avoidGas)) continue;
+      if (d >= 4 && (isCellBlocked(gx + nz * GRID_N, allowPit, avoidGas) || isCellBlocked(nx + gz * GRID_N, allowPit, avoidGas))) continue;
       const nd = distArr[nIdx];
       if (nd < bestD) { bestD = nd; bestX = cellToWorld(nx); bestZ = cellToWorld(nz); }
     }
@@ -1696,14 +1850,37 @@ function initGame() {
     return { x: 0, z: 0, valid: false };
   }
 
+  function lineEntersGas(x1, z1, x2, z2) {
+    const lim = zoneRadius - 1.2;
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      if (Math.hypot(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t) > lim) return true;
+    }
+    return false;
+  }
+
   function updatePlayerFlowField() {
-    if (playerPos.y < -1.4) computeFlowField(playerFlowDist, [{ x: 0, z: -15 }, { x: 0, z: 15 }], true);
-    else if (playerPos.y > 4.2) {
+    let targets, allowPit = false;
+    if (playerPos.y < -1.4) {
+      targets = [{ x: 0, z: -15 }, { x: 0, z: 15 }];
+      allowPit = true;
+    } else if (playerPos.y > 4.2) {
       // Игрок на одной из высоких башен — ведём ботов к входу на её пандус
       const t = Math.hypot(playerPos.x - TOWERS[0].cx, playerPos.z - TOWERS[0].cz) < 15 ? TOWERS[0] : TOWERS[1];
-      computeFlowField(playerFlowDist, [{ x: t.cx - 4.5, z: t.cz + 4.3 }, { x: t.cx, z: t.cz + 7.5 }], false);
-    } else if (playerPos.y > 1.8) computeFlowField(playerFlowDist, [{ x: -15, z: 0 }, { x: 15, z: 0 }], false);
-    else computeFlowField(playerFlowDist, [{ x: playerPos.x, z: playerPos.z }], false);
+      targets = [{ x: t.cx - 4.5, z: t.cz + 4.3 }, { x: t.cx, z: t.cz + 7.5 }];
+    } else if (playerPos.y > 1.8) {
+      targets = [{ x: -15, z: 0 }, { x: 15, z: 0 }];
+    } else {
+      targets = [{ x: playerPos.x, z: playerPos.z }];
+    }
+    // 1) Полный путь (разрешает идти через газ, если иначе до игрока не добраться)
+    computeFlowField(playerFlowDist, targets, allowPit, false);
+    // 2) Обходной путь без захода в газ (используется, когда до игрока можно дойти по чистой зоне)
+    if (poisonWaveActive && poisonDelayTimer <= 0) {
+      computeFlowField(playerSafeFlowDist, targets, allowPit, true);
+    } else {
+      playerSafeFlowDist.fill(9999);
+    }
   }
 
   // ===================== 3D ОРУЖИЕ ИГРОКА =====================
@@ -1731,11 +1908,13 @@ function initGame() {
 
   function buildRobotModel(role) {
     const root = new THREE.Group();
+    root.rotation.order = 'YXZ';
     const palette = {
-      melee:   { armor: 0x37474f, trim: 0x546e7a, glow: 0xff1744 },
-      shooter: { armor: 0x2e3b4e, trim: 0xe65100, glow: 0x00e676 },
-      heavy:   { armor: 0x4a148c, trim: 0x7b1fa2, glow: 0xffea00 },
-      boss:    { armor: 0x8e0000, trim: 0x212121, glow: 0x00e5ff }
+      melee:      { armor: 0x37474f, trim: 0x546e7a, glow: 0xff1744 },
+      shooter:    { armor: 0x2e3b4e, trim: 0xe65100, glow: 0x00e676 },
+      heavy:      { armor: 0x4a148c, trim: 0x7b1fa2, glow: 0xffea00 },
+      boss:       { armor: 0x8e0000, trim: 0x212121, glow: 0x00e5ff },
+      boss_melee: { armor: 0x1a0814, trim: 0xb71c1c, glow: 0xff1744 }
     }[role];
 
     const armorMat = new THREE.MeshStandardMaterial({ color: palette.armor, roughness: 0.35, metalness: 0.72 });
@@ -1787,8 +1966,8 @@ function initGame() {
     }
 
     const isRanged = (role === 'shooter' || role === 'boss');
-    const armL = makeArm(-0.52, role === 'boss', role === 'melee');
-    const armR = makeArm(0.52, isRanged, role === 'melee' || role === 'heavy');
+    const armL = makeArm(-0.52, role === 'boss', role === 'melee' || role === 'boss_melee');
+    const armR = makeArm(0.52, isRanged, role === 'melee' || role === 'heavy' || role === 'boss_melee');
     if (isRanged) { armR.rotation.x = -1.35; if (role === 'boss') armL.rotation.x = -1.35; }
     else { armL.rotation.x = -0.6; armR.rotation.x = -0.6; }
     root.add(armL, armR);
@@ -1803,12 +1982,23 @@ function initGame() {
     const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.28, 6), chromeMat); antStem.position.set(0.14, 0.30, -0.04);
     const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), glowMat); antTip.position.set(0.14, 0.44, -0.04);
     headGroup.add(headBox, visorFrame, visorGlow, earL, earR, antStem, antTip);
-    if (role === 'boss') {
+    if (role === 'boss' || role === 'boss_melee') {
       const antL = antStem.clone(); antL.position.x = -0.14;
       const tipL = antTip.clone(); tipL.position.x = -0.14;
       headGroup.add(antL, tipL);
     }
     root.add(headGroup);
+
+    // Защитный энергощит для босса ближнего боя (снимается ЭМИ-оглушением на 3 секунды)
+    let shieldMesh = null;
+    if (role === 'boss_melee') {
+      shieldMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.18, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff1744, wireframe: true, transparent: true, opacity: 0.42 })
+      );
+      shieldMesh.position.y = 1.32;
+      root.add(shieldMesh);
+    }
 
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.1), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
     hpBg.position.set(0, 2.58, 0);
@@ -1817,7 +2007,7 @@ function initGame() {
     hpBg.visible = false; hpFill.visible = false;
     root.add(hpBg, hpFill);
 
-    return { root, armorMat, legL, legR, armL, armR, hpBg, hpFill, glowColor: palette.glow };
+    return { root, armorMat, legL, legR, armL, armR, hpBg, hpFill, shieldMesh, glowColor: palette.glow };
   }
 
   const SPAWN_ZONES = [
@@ -1830,53 +2020,70 @@ function initGame() {
     { x:   0, y: 3.6, z: 0 }, { x:  0, y: -3.6, z: 0 }
   ];
 
-  function spawnEnemy(forceBoss = false) {
+  function spawnEnemy(forceRole = null, squadSize = 1) {
     let role = 'melee';
-    if (forceBoss) role = 'boss';
+    if (forceRole === true) role = 'boss';
+    else if (typeof forceRole === 'string') role = forceRole;
     else {
       const r = Math.random();
-      if (wave >= 2 && r < 0.22) role = 'heavy';
+      if (wave >= 2 && r < 0.24) role = 'heavy';
       else if (r < 0.64) role = 'shooter';
       else role = 'melee';
     }
 
+    const isBoss = (role === 'boss' || role === 'boss_melee');
     const model = buildRobotModel(role);
-    const scale = role === 'boss' ? 1.55 : (role === 'heavy' ? 1.2 : 1.0);
+    const scale = role === 'boss' ? 1.55 : (role === 'boss_melee' ? 1.38 : (role === 'heavy' ? 1.2 : 1.0));
     model.root.scale.setScalar(scale);
 
     let chosen = SPAWN_ZONES[0];
-    for (let tries = 0; tries < 18; tries++) {
+    for (let tries = 0; tries < 20; tries++) {
       const cand = SPAWN_ZONES[Math.floor(Math.random() * SPAWN_ZONES.length)];
       const dP = Math.hypot(cand.x - playerPos.x, cand.z - playerPos.z);
       const dC = Math.hypot(cand.x, cand.z);
-      if (dP > 11 && (!poisonWaveActive || dC < zoneRadius - 2)) { chosen = cand; break; }
+      if (dP > 13 && (!poisonWaveActive || dC < zoneRadius - 2)) { chosen = cand; break; }
     }
 
-    const sx = chosen.x + (Math.random() - 0.5) * 2.5;
-    const sz = chosen.z + (Math.random() - 0.5) * 2.5;
+    const sx = chosen.x + (Math.random() - 0.5) * 3.0;
+    const sz = chosen.z + (Math.random() - 0.5) * 3.0;
     model.root.position.set(sx, chosen.y, sz);
-    resolve3DCollisions(model.root.position, 0.65 * scale, 2.0 * scale);
+    resolve3DCollisions(model.root.position, 0.65 * scale, Math.min(1.9, 2.0 * scale));
     scene.add(model.root);
 
-    const maxHp = role === 'boss' ? (320 + wave * 70)
-                : role === 'heavy' ? (125 + (wave - 1) * 18)
-                : role === 'shooter' ? (58 + (wave - 1) * 14)
-                : (52 + (wave - 1) * 14);
+    const hpScale = getEnemyHpScale(wave);
+    const squadMult = squadSize >= 3 ? 0.72 : (squadSize === 2 ? 0.85 : 1.0);
+    const maxHp = Math.round(
+      role === 'boss'       ? (410 * hpScale * squadMult) :
+      role === 'boss_melee' ? (350 * hpScale * squadMult) :
+      role === 'heavy'      ? (145 * hpScale) :
+      role === 'shooter'    ? (68  * hpScale) :
+                              (60  * hpScale)
+    );
+
+    const baseSpd = role === 'boss_melee' ? 5.95
+                  : role === 'boss'       ? 2.65
+                  : role === 'heavy'      ? 2.85
+                  : role === 'shooter'    ? 3.25
+                  : 4.05;
 
     enemies.push({
-      role, isRanged: (role === 'shooter' || role === 'boss'),
+      role, isBoss, isRanged: (role === 'shooter' || role === 'boss'),
       mesh: model.root, armorMat: model.armorMat,
       legL: model.legL, legR: model.legR, armL: model.armL, armR: model.armR,
-      hpBg: model.hpBg, hpFill: model.hpFill, glowColor: model.glowColor,
+      hpBg: model.hpBg, hpFill: model.hpFill, shieldMesh: model.shieldMesh, glowColor: model.glowColor,
       hp: maxHp, maxHp, velY: 0,
-      speed: (role === 'boss' ? 2.5 : (role === 'heavy' ? 2.75 : (role === 'shooter' ? 3.15 : 3.95))) + Math.min(wave * 0.18, 2.0),
-      attackCooldown: 1.0 + Math.random() * 0.8,
+      shieldMaxHp: role === 'boss_melee' ? Math.round(maxHp * 5) : 0,
+      shieldHp: role === 'boss_melee' ? Math.round(maxHp * 5) : 0,
+      shieldBreakTimer: 0,
+      speed: baseSpd + Math.min((wave - 1) * 0.16, role === 'boss_melee' ? 2.4 : 1.9),
+      attackCooldown: 0.9 + Math.random() * 0.6,
       hitFlash: 0, poisonFlash: 0, poisonTick: 0,
+      stunTimer: 0,
       radius: 0.60 * scale, scale,
       strafeDir: Math.random() < 0.5 ? -1 : 1,
       lastCheckX: sx, lastCheckZ: sz,
       stuckCheckTimer: 0.6, unstuckTimer: 0, unstuckAngle: 0,
-      coinReward: role === 'boss' ? 80 : (role === 'heavy' ? 25 : (role === 'shooter' ? 16 : 10))
+      coinReward: isBoss ? Math.round((85 + wave * 6) * squadMult) : (role === 'heavy' ? 26 : (role === 'shooter' ? 16 : 11))
     });
   }
 
@@ -1911,9 +2118,10 @@ function initGame() {
     const mesh = new THREE.Mesh(projGeo, new THREE.MeshBasicMaterial({ color: en.role === 'boss' ? 0x00e5ff : 0xff6d00 }));
     mesh.position.copy(start); scene.add(mesh);
 
+    const dmgScale = getEnemyDmgScale(wave);
     enemyProjectiles.push({
-      mesh, vel: dir.multiplyScalar(en.role === 'boss' ? 15.0 : 12.5),
-      damage: en.role === 'boss' ? 16 : 11, life: 3.8
+      mesh, vel: dir.multiplyScalar(en.role === 'boss' ? 15.5 : 13.0),
+      damage: Math.round((en.role === 'boss' ? 17 : 11) * dmgScale), life: 3.8
     });
     playTone(en.role === 'boss' ? 240 : 420, 0.08, 'sawtooth', 0.05);
   }
@@ -2083,8 +2291,8 @@ function initGame() {
       let px = cx + rx * scale, py = cy + rz * scale;
       const distPx = Math.hypot(px - cx, py - cy);
       if (distPx > r - 6) { px = cx + ((px - cx) / distPx) * (r - 6); py = cy + ((py - cy) / distPx) * (r - 6); }
-      rCtx.fillStyle = en.role === 'boss' ? '#00E5FF' : (en.role === 'shooter' ? '#FF9100' : '#FF3D57');
-      rCtx.beginPath(); rCtx.arc(px, py, en.role === 'boss' ? 5.5 : 3.8, 0, Math.PI * 2); rCtx.fill();
+      rCtx.fillStyle = en.role === 'boss' ? '#00E5FF' : (en.role === 'boss_melee' ? '#FF1744' : (en.role === 'shooter' ? '#FF9100' : '#FF5252'));
+      rCtx.beginPath(); rCtx.arc(px, py, en.isBoss ? 5.6 : 3.8, 0, Math.PI * 2); rCtx.fill();
     }
 
     rCtx.fillStyle = '#00E676';
@@ -2205,7 +2413,32 @@ function initGame() {
         landedAny = true;
         spawnTracer(muzzleWorld, bestHit.point, w.color);
         const en = bestHit.enemy;
-        en.hp -= dmgPerPellet; en.hitFlash = 0.1;
+        let finalDmg = dmgPerPellet;
+        if (en.role === 'boss_melee') {
+          if (en.stunTimer > 0) {
+            // Оглушённый босс получает повышенный урон напрямую по здоровью
+            en.hp -= dmgPerPellet * 1.5;
+            en.hitFlash = 0.1;
+          } else if (en.shieldHp > 0 && en.shieldBreakTimer <= 0) {
+            // Пока щит цел — весь урон идёт в щит (5× HP босса)
+            en.shieldHp = Math.max(0, en.shieldHp - dmgPerPellet);
+            spawnExplosion(bestHit.point, 0xff1744, 3);
+            if (en.shieldHp <= 0) {
+              // Щит сломан на 4 секунды!
+              en.shieldBreakTimer = 4.0;
+              if (en.shieldMesh) en.shieldMesh.visible = false;
+              spawnExplosion(bestHit.point, 0xffd740, 18);
+              playTone(210, 0.22, 'sawtooth', 0.11);
+              vibrate([40, 20, 40]);
+            }
+          } else {
+            // Щит сломан (4 сек) — босс полностью уязвим!
+            en.hp -= dmgPerPellet * 1.25;
+            en.hitFlash = 0.1;
+          }
+        } else {
+          en.hp -= finalDmg; en.hitFlash = 0.1;
+        }
         updateEnemyHpBar(en);
         if (en.hp <= 0) killEnemy(bestHit.index, true);
       } else if (wallPoint) {
@@ -2219,6 +2452,66 @@ function initGame() {
     if (landedAny) { hitmarkerTimer = 0.12; playTone(950, 0.04, 'triangle', 0.06); }
     if (ammo[curWeaponKey] === 0) startReload();
     updatePlayHUD();
+  }
+
+  const empWaves = [];
+  function triggerEmpStun() {
+    if (state !== 'PLAY' || inBaseMode || !saveData.empUnlocked || empCooldown > 0) return;
+    empCooldown = EMP_COOLDOWN_MAX;
+
+    // Визуальная синяя ЭМИ-волна вокруг игрока
+    const ringMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.75, 1.0, 36),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.set(playerPos.x, playerPos.y + 0.45, playerPos.z);
+    scene.add(ringMesh);
+    empWaves.push({ mesh: ringMesh, radius: 1.0, maxRadius: 20.0, life: 0.45 });
+
+    playTone(880, 0.08, 'sine', 0.1);
+    setTimeout(() => playTone(440, 0.16, 'sawtooth', 0.09), 50);
+    vibrate([30, 20, 45]);
+    camShake = Math.min(0.08, camShake + 0.03);
+
+    const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+    let stunnedCount = 0;
+    for (let i = 0; i < enemies.length; i++) {
+      const en = enemies[i];
+      const dx = en.mesh.position.x - playerPos.x;
+      const dy = en.mesh.position.y - playerPos.y;
+      const dz = en.mesh.position.z - playerPos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const dirDot = dist > 0.01 ? ((dx * forward.x + dz * forward.z) / Math.hypot(dx, dz || 1)) : 1;
+
+      // Оглушает всех вокруг в радиусе 15 м и в широком секторе спереди до 24 м
+      if (dist <= 15.0 || (dist <= 24.0 && dirDot > 0.35)) {
+        const dur = en.role === 'boss_melee' ? 5.0 : (en.role === 'boss' ? 3.4 : 4.0);
+        en.stunTimer = Math.max(en.stunTimer, dur);
+        stunnedCount++;
+        const ePos = new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + 1.4 * en.scale, en.mesh.position.z);
+        spawnExplosion(ePos, 0x00e5ff, 12);
+      }
+    }
+    if (stunnedCount > 0) {
+      hitmarkerTimer = 0.2;
+      playTone(1120, 0.12, 'triangle', 0.09);
+    }
+    updateEmpButtonUI();
+  }
+
+  function updateEmpButtonUI() {
+    const btnEmp = document.getElementById('btn-emp');
+    if (!btnEmp) return;
+    btnEmp.style.display = saveData.empUnlocked ? 'flex' : 'none';
+    if (!saveData.empUnlocked) return;
+    if (empCooldown > 0) {
+      btnEmp.classList.add('cooling');
+      btnEmp.textContent = `${Math.ceil(empCooldown)}с`;
+    } else {
+      btnEmp.classList.remove('cooling');
+      btnEmp.textContent = '⚡';
+    }
   }
 
   // ===================== МУЛЬТИТАЧ УПРАВЛЕНИЕ =====================
@@ -2272,17 +2565,17 @@ function initGame() {
     const splitX = window.innerWidth * 0.5;
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
-      if (t.clientX < splitX && joyTouchId === null) {
-        joyTouchId = t.identifier; joyOrigin.x = t.clientX; joyOrigin.y = t.clientY;
-        joyBase.style.left = `${t.clientX}px`; joyBase.style.top = `${t.clientY}px`;
-        joyBase.classList.add('visible'); zoneHints.classList.remove('show');
-        updateLeftJoystick(t.clientX, t.clientY);
-      } else if (fireTouchId === null && isInsideFireZone(t.clientX, t.clientY)) {
+      if (!inBaseMode && fireTouchId === null && isInsideFireZone(t.clientX, t.clientY)) {
         fireTouchId = t.identifier; fireOrigin.x = t.clientX; fireOrigin.y = t.clientY;
         lastFireX = t.clientX; lastFireY = t.clientY;
         fireZoneRing.classList.add('firing'); zoneHints.classList.remove('show');
         isFiring = true; shoot();
-      } else if (t.clientX >= splitX && aimTouchId === null) {
+      } else if (t.clientX < splitX && joyTouchId === null) {
+        joyTouchId = t.identifier; joyOrigin.x = t.clientX; joyOrigin.y = t.clientY;
+        joyBase.style.left = `${t.clientX}px`; joyBase.style.top = `${t.clientY}px`;
+        joyBase.classList.add('visible'); zoneHints.classList.remove('show');
+        updateLeftJoystick(t.clientX, t.clientY);
+      } else if (aimTouchId === null) {
         aimTouchId = t.identifier; lastAimX = t.clientX; lastAimY = t.clientY;
       }
     }
@@ -2295,13 +2588,15 @@ function initGame() {
       if (t.identifier === joyTouchId) {
         updateLeftJoystick(t.clientX, t.clientY);
       } else if (t.identifier === fireTouchId) {
-        targetYaw -= (t.clientX - lastFireX) * 0.0046;
-        targetPitch = clamp(targetPitch - (t.clientY - lastFireY) * 0.0034, -0.58, 0.58);
+        const sens = (saveData.controls && saveData.controls.sens) || 1.0;
+        targetYaw -= (t.clientX - lastFireX) * 0.0046 * sens;
+        targetPitch = clamp(targetPitch - (t.clientY - lastFireY) * 0.0034 * sens, -0.58, 0.58);
         lastFireX = t.clientX; lastFireY = t.clientY;
         updateRightFireKnob(t.clientX, t.clientY);
       } else if (t.identifier === aimTouchId) {
-        targetYaw -= (t.clientX - lastAimX) * 0.0046;
-        targetPitch = clamp(targetPitch - (t.clientY - lastAimY) * 0.0034, -0.58, 0.58);
+        const sens = (saveData.controls && saveData.controls.sens) || 1.0;
+        targetYaw -= (t.clientX - lastAimX) * 0.0046 * sens;
+        targetPitch = clamp(targetPitch - (t.clientY - lastAimY) * 0.0034 * sens, -0.58, 0.58);
         lastAimX = t.clientX; lastAimY = t.clientY;
       }
     }
@@ -2328,16 +2623,92 @@ function initGame() {
   });
   window.addEventListener('mousemove', e => {
     if (!mouseMode || state !== 'PLAY') return;
-    targetYaw -= (e.clientX - lastAimX) * 0.004;
-    targetPitch = clamp(targetPitch - (e.clientY - lastAimY) * 0.003, -0.58, 0.58);
+    const sens = (saveData.controls && saveData.controls.sens) || 1.0;
+    targetYaw -= (e.clientX - lastAimX) * 0.004 * sens;
+    targetPitch = clamp(targetPitch - (e.clientY - lastAimY) * 0.003 * sens, -0.58, 0.58);
     lastAimX = e.clientX; lastAimY = e.clientY;
     if (mouseMode === 'fire') updateRightFireKnob(e.clientX, e.clientY);
   });
   window.addEventListener('mouseup', () => { if (mouseMode === 'fire') resetRightFirePad(); mouseMode = null; });
 
-  const moveActionCluster = document.getElementById('move-action-cluster');
   const btnJump = document.getElementById('btn-jump');
   const btnCrouch = document.getElementById('btn-crouch');
+  const btnEmp = document.getElementById('btn-emp');
+  const bossStunBanner = document.getElementById('boss-stun-banner');
+  const controlsEditorBar = document.getElementById('controls-editor-bar');
+  const sensSlider = document.getElementById('sens-slider');
+  const sensValEl = document.getElementById('sens-val');
+
+  function applyControlsLayout() {
+    const c = saveData.controls || DEFAULT_CONTROLS;
+    fireZoneRing.style.left = `${clamp(c.fire.xPct, 0.08, 0.94) * 100}%`;
+    fireZoneRing.style.top  = `${clamp(c.fire.yPct, 0.14, 0.88) * 100}%`;
+    btnJump.style.left      = `${clamp(c.jump.xPct, 0.05, 0.95) * 100}%`;
+    btnJump.style.top       = `${clamp(c.jump.yPct, 0.12, 0.92) * 100}%`;
+    btnCrouch.style.left    = `${clamp(c.crouch.xPct, 0.05, 0.95) * 100}%`;
+    btnCrouch.style.top     = `${clamp(c.crouch.yPct, 0.12, 0.92) * 100}%`;
+    sensSlider.value = c.sens.toFixed(2);
+    sensValEl.textContent = `${c.sens.toFixed(2)}×`;
+  }
+
+  let dragTarget = null;
+  let dragKey = null;
+
+  function startControlDrag(el, key, clientX, clientY) {
+    if (state !== 'CONTROLS') return;
+    dragTarget = el; dragKey = key;
+    el.classList.add('dragging');
+    moveControlDrag(clientX, clientY);
+  }
+  function moveControlDrag(clientX, clientY) {
+    if (!dragTarget || !dragKey || state !== 'CONTROLS') return;
+    const marginX = dragKey === 'fire' ? 0.09 : 0.05;
+    const marginY = dragKey === 'fire' ? 0.16 : 0.12;
+    const xPct = clamp(clientX / window.innerWidth, marginX, 1 - marginX);
+    const yPct = clamp(clientY / window.innerHeight, marginY, 1 - marginY);
+    saveData.controls[dragKey] = { xPct, yPct };
+    applyControlsLayout();
+  }
+  function endControlDrag() {
+    if (dragTarget) dragTarget.classList.remove('dragging');
+    dragTarget = null; dragKey = null;
+  }
+
+  [
+    [fireZoneRing, 'fire'],
+    [btnJump, 'jump'],
+    [btnCrouch, 'crouch']
+  ].forEach(([el, key]) => {
+    el.addEventListener('touchstart', e => {
+      if (state === 'CONTROLS') {
+        e.preventDefault(); e.stopPropagation();
+        const t = e.changedTouches[0];
+        startControlDrag(el, key, t.clientX, t.clientY);
+      }
+    }, { passive: false });
+    el.addEventListener('mousedown', e => {
+      if (state === 'CONTROLS') {
+        e.preventDefault(); e.stopPropagation();
+        startControlDrag(el, key, e.clientX, e.clientY);
+      }
+    });
+  });
+
+  window.addEventListener('touchmove', e => {
+    if (state === 'CONTROLS' && dragTarget) {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      moveControlDrag(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+  window.addEventListener('touchend', () => { if (state === 'CONTROLS') endControlDrag(); });
+  window.addEventListener('mousemove', e => { if (state === 'CONTROLS' && dragTarget) moveControlDrag(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', () => { if (state === 'CONTROLS') endControlDrag(); });
+
+  sensSlider.addEventListener('input', () => {
+    saveData.controls.sens = parseFloat(sensSlider.value) || 1.0;
+    sensValEl.textContent = `${saveData.controls.sens.toFixed(2)}×`;
+  });
 
   function setCrouch(val) {
     isCrouching = val;
@@ -2356,6 +2727,7 @@ function initGame() {
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.code === 'KeyR') startReload();
+    if (e.code === 'KeyE' || e.code === 'KeyQ') triggerEmpStun();
     if (e.code === 'Space') triggerJump();
     if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !e.repeat) setCrouch(!isCrouching);
   });
@@ -2369,14 +2741,16 @@ function initGame() {
     persistSave(false); playTone(540, 0.07, 'triangle', 0.06);
   }
 
-  btnJump.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); triggerJump(); }, { passive: false });
-  btnJump.addEventListener('click', () => triggerJump());
-  btnCrouch.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setCrouch(!isCrouching); }, { passive: false });
-  btnCrouch.addEventListener('click', () => setCrouch(!isCrouching));
-  btnReload.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); startReload(); }, { passive: false });
-  btnReload.addEventListener('click', startReload);
-  btnWeapon.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); cycleWeapon(); }, { passive: false });
-  btnWeapon.addEventListener('click', cycleWeapon);
+  btnJump.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); triggerJump(); }, { passive: false });
+  btnJump.addEventListener('click', () => { if (state === 'PLAY') triggerJump(); });
+  btnCrouch.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); setCrouch(!isCrouching); }, { passive: false });
+  btnCrouch.addEventListener('click', () => { if (state === 'PLAY') setCrouch(!isCrouching); });
+  btnEmp.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); triggerEmpStun(); }, { passive: false });
+  btnEmp.addEventListener('click', () => { if (state === 'PLAY') triggerEmpStun(); });
+  btnReload.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); startReload(); }, { passive: false });
+  btnReload.addEventListener('click', () => { if (state === 'PLAY') startReload(); });
+  btnWeapon.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); cycleWeapon(); }, { passive: false });
+  btnWeapon.addEventListener('click', () => { if (state === 'PLAY') cycleWeapon(); });
 
   // ===================== UI, БАЗА И МАГАЗИН =====================
   const screens = {
@@ -2406,22 +2780,33 @@ function initGame() {
   function showScreen(name) {
     state = name;
     Object.values(screens).forEach(s => s.classList.remove('active'));
-    screens[name].classList.add('active');
+    if (screens[name]) screens[name].classList.add('active');
     const activePlay = (name === 'PLAY');
+    const editingControls = (name === 'CONTROLS');
+
+    controlsEditorBar.classList.toggle('active', editingControls);
     crosshairEl.classList.toggle('active', activePlay && !inBaseMode);
-    fireZoneRing.classList.toggle('active', activePlay && !inBaseMode);
+    fireZoneRing.classList.toggle('active', (activePlay && !inBaseMode) || editingControls);
     combatWeaponCluster.classList.toggle('active', activePlay && !inBaseMode);
-    moveActionCluster.classList.toggle('active', activePlay);
+    btnJump.classList.toggle('active', activePlay || editingControls);
+    btnCrouch.classList.toggle('active', activePlay || editingControls);
     baseStatusPill.classList.toggle('show', activePlay && inBaseMode);
     baseBottomBar.classList.toggle('show', activePlay && inBaseMode);
+
+    [fireZoneRing, btnJump, btnCrouch].forEach(el => {
+      el.classList.toggle('edit-draggable', editingControls);
+      if (!editingControls) el.classList.remove('dragging');
+    });
 
     if (!activePlay) {
       resetLeftJoystick(); resetRightFirePad(); aimTouchId = null;
       zoneHints.classList.remove('show');
       poisonVignette.classList.remove('active'); poisonWarn.classList.remove('show');
+      bossStunBanner.classList.remove('show');
     }
     if (name === 'MENU') updateMenuSummary();
     if (name === 'SHOP') renderShop();
+    if (editingControls) applyControlsLayout();
   }
 
   function updateMenuSummary() {
@@ -2488,6 +2873,32 @@ function initGame() {
       }
       row.appendChild(btn); wepList.appendChild(row);
     });
+
+    // Платная способность: ЭМИ-пульс (покупается 1 раз, без прокачки)
+    const empRow = document.createElement('div'); empRow.className = 'shop-item';
+    empRow.innerHTML = `<div class="shop-info"><div class="shop-name">⚡ ЭМИ-пульс</div><div class="shop-desc">Стан 4–5с • откат 15с</div></div>`;
+    const empBtn = document.createElement('button'); empBtn.className = 'buy-btn';
+    if (saveData.empUnlocked) {
+      empBtn.textContent = 'КУПЛЕНО';
+      empBtn.classList.add('equipped');
+    } else {
+      empBtn.textContent = `💰 ${EMP_PRICE}`;
+      empBtn.disabled = saveData.coins < EMP_PRICE;
+      empBtn.onclick = () => {
+        if (saveData.coins < EMP_PRICE) return;
+        saveData.coins -= EMP_PRICE;
+        saveData.empUnlocked = true;
+        persistSave(true);
+        playTone(620, 0.1, 'triangle', 0.09);
+        setTimeout(() => playTone(920, 0.16, 'triangle', 0.09), 90);
+        vibrate([40, 30, 60]);
+        updateEmpButtonUI();
+        renderShop();
+        updatePlayHUD();
+      };
+    }
+    empRow.appendChild(empBtn);
+    wepList.appendChild(empRow);
   }
 
   function updatePlayHUD() {
@@ -2507,9 +2918,11 @@ function initGame() {
   function announceWave(num) {
     const isBossWave = num % 3 === 0;
     if (isBossWave) {
-      waveBannerEl.textContent = bossHazardType === 'bombs'
-        ? `⚠️ РАУНД ${num} — БОСС! ДОЖДЬ ИЗ БОМБ ЧЕРЕЗ 5 СЕК! 💣`
-        : `⚠️ РАУНД ${num} — БОСС! ЯД ЧЕРЕЗ 5 СЕК! ☢️`;
+      const modeText = bossSquadCount === 1
+        ? (bossSquadMode === 'melee' ? 'БЫСТРЫЙ БОСС СО ЩИТОМ 🛡️' : 'СТРЕЛЯЮЩИЙ БОСС')
+        : `${bossSquadCount} БОССА (${bossSquadMode === 'melee' ? 'БЛИЖНИЙ БОЙ' : (bossSquadMode === 'ranged' ? 'ДАЛЬНИЙ БОЙ' : 'ВРАЗНОБОЙ')})`;
+      const hazText = bossHazardType === 'bombs' ? 'БОМБЫ 💣' : 'ЯД ☢️';
+      waveBannerEl.textContent = `⚠️ РАУНД ${num} — ${modeText} • ${hazText}`;
     } else {
       waveBannerEl.textContent = `РАУНД ${num} — БОЙ НАЧАЛСЯ!`;
     }
@@ -2517,7 +2930,7 @@ function initGame() {
     waveBannerEl.classList.add('show');
     playTone(isBossWave ? 220 : 440, 0.14, 'triangle', 0.08);
     setTimeout(() => playTone(isBossWave ? 180 : 660, 0.2, 'triangle', 0.08), 130);
-    setTimeout(() => waveBannerEl.classList.remove('show'), 2200);
+    setTimeout(() => waveBannerEl.classList.remove('show'), 2600);
   }
 
   function clearFallingBombs() {
@@ -2531,7 +2944,6 @@ function initGame() {
     clearFallingBombs();
 
     const isBossWave = (num % 3 === 0);
-    // На волнах с боссом случайно выбираем осложнение: Ядовитая зона ИЛИ Дождь из бомб
     bossHazardType = isBossWave ? (Math.random() < 0.5 ? 'bombs' : 'poison') : 'none';
     poisonWaveActive = (bossHazardType === 'poison');
     bombRainActive = (bossHazardType === 'bombs');
@@ -2555,11 +2967,31 @@ function initGame() {
       zoneLabel.style.color = '#A7B3CC';
       zoneRadiusText.textContent = 'На боссе';
       zoneRadiusText.style.color = '#A7B3CC';
+      bossSquadMode = 'none';
+      bossSquadCount = 0;
     }
 
     waveEnemiesLeft = 5 + num * 2;
     spawnTimer = 0.4;
-    if (isBossWave) spawnEnemy(true);
+
+    if (isBossWave) {
+      // Кол-во боссов: раунд 3 -> 1, раунды 6 и 9 -> 2, раунд 12 -> 3, далее до 5
+      bossSquadCount = num <= 3 ? 1 : (num <= 9 ? 2 : Math.min(5, 3 + Math.floor((num - 12) / 6)));
+      if (bossSquadCount === 1) {
+        bossSquadMode = Math.random() < 0.5 ? 'melee' : 'ranged';
+        spawnEnemy(bossSquadMode === 'melee' ? 'boss_melee' : 'boss', 1);
+      } else {
+        const modes = ['ranged', 'melee', 'mixed'];
+        bossSquadMode = modes[Math.floor(Math.random() * modes.length)];
+        for (let b = 0; b < bossSquadCount; b++) {
+          let bRole = 'boss';
+          if (bossSquadMode === 'melee') bRole = 'boss_melee';
+          else if (bossSquadMode === 'ranged') bRole = 'boss';
+          else bRole = (b % 2 === 0) ? 'boss_melee' : 'boss';
+          spawnEnemy(bRole, bossSquadCount);
+        }
+      }
+    }
   }
 
   function triggerCombatStartForCurrentRound() {
@@ -2588,6 +3020,8 @@ function initGame() {
     ammo.shotgun = getMagSize('shotgun');
     ammo.plasma = getMagSize('plasma');
     isReloading = false;
+    empCooldown = 0;
+    updateEmpButtonUI();
 
     // Убираем активные вражеские снаряды и отводим ботов от входа на базу
     enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
@@ -2772,13 +3206,25 @@ function initGame() {
 
     const dist2D = Math.hypot(playerPos.x - bx, playerPos.z - bz);
     const allowPit = (playerPos.y < -1.4);
+    const gasActive = poisonWaveActive && poisonDelayTimer <= 0;
+    const gx = worldToCell(bx), gz = worldToCell(bz);
+    const hasSafeRoute = gasActive && playerSafeFlowDist[gx + gz * GRID_N] < 9999;
+
+    // Если можно дойти напрямую по чистой зоне (или если другого пути нет — идём прямо через дым)
     if (playerPos.y >= -1.4 && playerPos.y <= 1.8 && dist2D < 10 &&
         !lineCrossesTunnelPit(bx, bz, playerPos.x, playerPos.z) &&
+        (!hasSafeRoute || !lineEntersGas(bx, bz, playerPos.x, playerPos.z)) &&
         hasLineOfSight3D(bx, 1.0, bz, playerPos.x, 1.0, playerPos.z)) {
       return { x: playerPos.x - bx, z: playerPos.z - bz };
     }
 
-    const fd = sampleFlowDirection(playerFlowDist, bx, bz, allowPit);
+    // Приоритет: путь без захода в газ. Если до игрока по чистой зоне не добраться — идём через газ!
+    if (hasSafeRoute) {
+      const fdSafe = sampleFlowDirection(playerSafeFlowDist, bx, bz, allowPit, true);
+      if (fdSafe.valid) return { x: fdSafe.x, z: fdSafe.z };
+    }
+
+    const fd = sampleFlowDirection(playerFlowDist, bx, bz, allowPit, false);
     if (fd.valid) return { x: fd.x, z: fd.z };
     return { x: playerPos.x - bx, z: playerPos.z - bz };
   }
@@ -2994,6 +3440,10 @@ function initGame() {
 
       if (!inBaseMode) {
         if (fireCooldown > 0) fireCooldown -= dt;
+        if (empCooldown > 0) {
+          empCooldown = Math.max(0, empCooldown - dt);
+          updateEmpButtonUI();
+        }
         if (isFiring && fireCooldown <= 0) shoot();
       }
 
@@ -3059,17 +3509,35 @@ function initGame() {
           const dxP = playerPos.x - bx, dyP = playerPos.y - by, dzP = playerPos.z - bz;
           const dist3D = Math.hypot(dxP, dyP, dzP) || 0.001;
 
-          const enDistCenter = Math.hypot(bx, bz);
-          const fleeingPoison = poisonShrinking && (enDistCenter > zoneRadius - 3.2);
-          const enInPoison = poisonShrinking && (enDistCenter > zoneRadius);
+          // Роботы не боятся газа и не получают от него урон, но заходят в него только если иначе не достать игрока
+          const fleeingPoison = false;
 
-          if (enInPoison) {
-            en.poisonTick += dt;
-            if (en.poisonTick >= 0.55) {
-              en.poisonTick = 0; en.hp -= 8; en.poisonFlash = 0.14;
-              updateEnemyHpBar(en);
-              if (en.hp <= 0) { killEnemy(i, false); continue; }
+          // Таймер восстановления сломанного щита босса ближнего боя (4 секунды)
+          if (en.role === 'boss_melee' && en.shieldBreakTimer > 0) {
+            en.shieldBreakTimer = Math.max(0, en.shieldBreakTimer - dt);
+            if (en.shieldBreakTimer <= 0) {
+              en.shieldHp = en.shieldMaxHp;
+              playTone(320, 0.14, 'sine', 0.07);
             }
+          }
+
+          // Обработка оглушения (без изменения rotation.x, чтобы роботы никогда не переворачивались под землю!)
+          if (en.stunTimer > 0) {
+            en.stunTimer = Math.max(0, en.stunTimer - dt);
+            if (en.shieldMesh) en.shieldMesh.visible = false;
+            en.legL.rotation.x *= 0.85; en.legR.rotation.x *= 0.85;
+            en.armL.rotation.x = 0.25; en.armR.rotation.x = 0.25;
+            en.armorMat.emissive.setHex(Math.sin(clockTime * 28) > 0 ? 0x00e5ff : 0x003b55);
+            const botGroundS = getWalkableY(en.mesh.position.x, en.mesh.position.y, en.mesh.position.z);
+            if (en.mesh.position.y > botGroundS + 0.08) {
+              en.velY -= 24 * dt; en.mesh.position.y += en.velY * dt;
+              if (en.mesh.position.y <= botGroundS) { en.mesh.position.y = botGroundS; en.velY = 0; }
+            }
+            continue;
+          } else if (en.shieldMesh) {
+            const shieldUp = en.shieldHp > 0 && en.shieldBreakTimer <= 0;
+            en.shieldMesh.visible = shieldUp;
+            if (shieldUp) en.shieldMesh.rotation.y += dt * 2.2;
           }
 
           en.mesh.lookAt(playerPos.x, by, playerPos.z);
@@ -3114,8 +3582,9 @@ function initGame() {
             } else if (!inBaseMode) {
               en.attackCooldown -= dt;
               if (en.attackCooldown <= 0) {
-                en.attackCooldown = 0.88;
-                hp -= en.role === 'heavy' ? 18 : 11;
+                en.attackCooldown = en.role === 'boss_melee' ? 0.68 : 0.88;
+                const baseMeleeDmg = en.role === 'boss_melee' ? 24 : (en.role === 'heavy' ? 18 : 11);
+                hp -= Math.round(baseMeleeDmg * getEnemyDmgScale(wave));
                 damageFlashTimer = 0.35; camShake = Math.min(0.08, camShake + 0.04);
                 vibrate(70); playTone(110, 0.14, 'sawtooth', 0.1); updatePlayHUD();
                 if (hp <= 0) { diedByPoison = false; gameOver(); break; }
@@ -3172,7 +3641,15 @@ function initGame() {
                 en.mesh.position.z += moveDirZ * 0.4;
               } else {
                 en.strafeDir = -en.strafeDir; en.unstuckTimer = 0.55;
-                en.unstuckAngle = Math.atan2(moveDirZ, moveDirX) + (Math.PI * 0.55) * en.strafeDir;
+                let uAng = Math.atan2(moveDirZ, moveDirX) + (Math.PI * 0.55) * en.strafeDir;
+                if (poisonShrinking && Math.hypot(en.mesh.position.x, en.mesh.position.z) < zoneRadius - 1.5) {
+                  const testX = en.mesh.position.x + Math.cos(uAng) * 2.5;
+                  const testZ = en.mesh.position.z + Math.sin(uAng) * 2.5;
+                  if (Math.hypot(testX, testZ) > zoneRadius - 1.2) {
+                    uAng = Math.atan2(moveDirZ, moveDirX) - (Math.PI * 0.55) * en.strafeDir;
+                  }
+                }
+                en.unstuckAngle = uAng;
               }
             }
           }
@@ -3267,8 +3744,37 @@ function initGame() {
         } else if (pk.life <= 0) { scene.remove(pk.mesh); pickups.splice(i, 1); }
       }
 
+      // Индикатор статуса босса ближнего боя (HP щита / сломан на 4с / оглушение ЭМИ)
+      let activeMeleeBoss = null;
+      let maxStun = 0;
+      let maxBreak = 0;
+      for (let i = 0; i < enemies.length; i++) {
+        if (enemies[i].role === 'boss_melee') {
+          if (!activeMeleeBoss) activeMeleeBoss = enemies[i];
+          if (enemies[i].stunTimer > maxStun) maxStun = enemies[i].stunTimer;
+          if (enemies[i].shieldBreakTimer > maxBreak) maxBreak = enemies[i].shieldBreakTimer;
+        }
+      }
+      if (!inBaseMode && activeMeleeBoss) {
+        bossStunBanner.classList.add('show');
+        if (maxStun > 0) {
+          bossStunBanner.classList.add('stunned');
+          bossStunBanner.textContent = `⚡ БОСС ОГЛУШЁН: ${maxStun.toFixed(1)}с — БЕЙ!`;
+        } else if (maxBreak > 0) {
+          bossStunBanner.classList.add('stunned');
+          bossStunBanner.textContent = `💥 ЩИТ СЛОМАН: ${maxBreak.toFixed(1)}с — БЕЙ БОССА!`;
+        } else {
+          bossStunBanner.classList.remove('stunned');
+          const shCur = Math.ceil(activeMeleeBoss.shieldHp);
+          const shMax = activeMeleeBoss.shieldMaxHp;
+          bossStunBanner.textContent = `🛡️ ЩИТ БОССА: ${shCur}/${shMax} — СЛОМАЙ ЩИТ!`;
+        }
+      } else {
+        bossStunBanner.classList.remove('show');
+      }
+
       drawRadar();
-    } else if (state !== 'PLAY' && state !== 'SETTINGS') {
+    } else if (state !== 'PLAY' && state !== 'SETTINGS' && state !== 'CONTROLS') {
       camera.rotation.z = 0;
       camera.position.set(Math.sin(clockTime * 0.14) * 44, 18.5, Math.cos(clockTime * 0.14) * 44);
       camera.lookAt(0, 1.5, 0);
@@ -3282,6 +3788,14 @@ function initGame() {
       const p = particles[i]; p.life -= dt; p.vel.y -= 14 * dt;
       p.mesh.position.addScaledVector(p.vel, dt);
       if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+    }
+    for (let i = empWaves.length - 1; i >= 0; i--) {
+      const ew = empWaves[i];
+      ew.life -= dt;
+      ew.radius += (ew.maxRadius / 0.45) * dt;
+      ew.mesh.scale.set(ew.radius, ew.radius, 1);
+      ew.mesh.material.opacity = clamp(ew.life / 0.45, 0, 1);
+      if (ew.life <= 0) { scene.remove(ew.mesh); empWaves.splice(i, 1); }
     }
 
     renderer.render(scene, camera);
@@ -3347,12 +3861,27 @@ function initGame() {
   document.getElementById('btn-close-settings').addEventListener('click', () => {
     showScreen('PLAY');
   });
+  document.getElementById('btn-open-controls').addEventListener('click', () => {
+    showScreen('CONTROLS');
+  });
+  document.getElementById('btn-ctrl-reset').addEventListener('click', () => {
+    saveData.controls = JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
+    applyControlsLayout();
+    playTone(440, 0.08, 'triangle', 0.06);
+  });
+  document.getElementById('btn-ctrl-save').addEventListener('click', () => {
+    persistSave(true);
+    playTone(680, 0.1, 'triangle', 0.07);
+    showScreen('SETTINGS');
+  });
 
   btnSound.addEventListener('click', () => {
     soundOn = !soundOn;
     btnSound.textContent = soundOn ? '🔊 ВКЛ' : '🔇 ВЫКЛ';
   });
 
+  applyControlsLayout();
+  updateEmpButtonUI();
   updateMenuSummary();
 }
 </script>
