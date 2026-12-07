@@ -3,12 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0A0D16">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Cyber Arena 3D">
-<meta name="description" content="CYBER ARENA 3D — мобильный 3D-шутер с безопасной базой, прокачкой каждые 5 раундов, боссами и ядовитой зоной.">
 <title>CYBER ARENA 3D</title>
 <style>
   :root {
@@ -928,16 +922,6 @@
     touch-action: pan-y;
   }
 
-  .badge-top {
-    background: linear-gradient(135deg, #00E5FF, #2979FF);
-    color: #06101C;
-    font-size: 10.5px;
-    font-weight: 900;
-    padding: 3px 12px;
-    border-radius: 999px;
-    letter-spacing: 0.8px;
-  }
-
   h1 { font-size: 21px; font-weight: 900; letter-spacing: 0.5px; }
   .subtitle { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 
@@ -970,19 +954,6 @@
     font-size: 13.5px; font-weight: 800; cursor: pointer;
   }
   .secondary-btn:active { transform: scale(0.96); background: rgba(0, 229, 255, 0.25); }
-
-  .install-banner-btn {
-    width: 100%;
-    padding: 8px 12px;
-    border: 1px solid rgba(0, 230, 118, 0.45);
-    border-radius: 12px;
-    background: rgba(0, 230, 118, 0.12);
-    color: #69F0AE;
-    font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .install-banner-btn:active { transform: scale(0.97); }
 
   .ghost-btn {
     background: transparent; border: none; color: var(--muted);
@@ -1290,20 +1261,15 @@
   <!-- МЕНЮ -->
   <section id="screen-menu" class="screen modal-screen active">
     <div class="modal-card">
-      <div class="badge-top">КАРТА 120×120 • БАШНИ • БОМБАРДИРОВКА БОССА</div>
-      <h1>🏙️ CYBER ARENA 3D</h1>
-      <p class="subtitle">
-        • Начинаешь на <strong>безопасной базе</strong> — здесь никто не может ударить, а выход за ворота начинает раунд<br>
-        • Огромная карта <strong>120×120</strong> с двумя <strong>высокими башнями 🗼</strong>, на которые можно забраться<br>• На волнах с боссом — <strong>ядовитая зона ☢️</strong> или <strong>дождь из бомб 💣</strong> (бомбы не бьют роботов)!
-      </p>
+      <h1>CYBER ARENA 3D</h1>
 
       <div class="summary-row cols-4">
         <div class="sum-box">
-          <span class="sum-lbl">💰 За раунды</span>
+          <span class="sum-lbl">💰 Монеты</span>
           <span class="sum-val" id="menu-coins" style="color:#FFD740;">0</span>
         </div>
         <div class="sum-box">
-          <span class="sum-lbl">🏦 В банке</span>
+          <span class="sum-lbl">🏦 Банк</span>
           <span class="sum-val" id="menu-bank" style="color:#69F0AE;">0</span>
         </div>
         <div class="sum-box">
@@ -1311,20 +1277,18 @@
           <span class="sum-val" id="menu-best" style="color:#00E5FF;">Раунд 1</span>
         </div>
         <div class="sum-box">
-          <span class="sum-lbl">💀 Всего</span>
+          <span class="sum-lbl">💀 Убито</span>
           <span class="sum-val" id="menu-kills" style="color:#FF8A80;">0</span>
         </div>
       </div>
 
-      <div id="loading-note">Загрузка 3D-арены и базы...</div>
-      <noscript><div style="color:#FF3D57;font-size:12px;font-weight:800;">⚠️ На iPhone встроенный просмотр «Файлов»/Telegram отключает JavaScript. Открой игру в Safari по ссылке (например, через CodePen / GitHub Pages).</div></noscript>
+      <div id="loading-note">Загрузка...</div>
 
       <div class="btn-row-modal">
         <button class="secondary-btn" id="btn-open-shop">⚡ ПРОКАЧКА</button>
-        <button class="primary-btn" id="btn-start" disabled>НА БАЗУ!</button>
+        <button class="primary-btn" id="btn-start" disabled>ИГРАТЬ</button>
       </div>
-      <button class="install-banner-btn" id="btn-install-app">📲 Установить игру иконкой на телефон</button>
-      <button class="ghost-btn" id="btn-reset-save">Сбросить сохранение</button>
+      <button class="ghost-btn" id="btn-reset-save">Сбросить прогресс</button>
     </div>
   </section>
 
@@ -1338,7 +1302,7 @@
           <div class="coins-badge bank" id="shop-bank" title="Накоплено в банке">🏦 0</div>
         </div>
       </div>
-      <p class="subtitle" id="shop-sub-note" style="font-size:11.5px;">На базе никто не атакует • HP восстановлено до максимума</p>
+      <p class="subtitle" id="shop-sub-note" style="font-size:11.5px;">HP восстановлено • База защищена</p>
 
       <div class="shop-tabs">
         <button class="shop-tab-btn active" id="tab-shop-main">⚡ Прокачка и Оружие</button>
@@ -1484,7 +1448,7 @@
   <section id="screen-over" class="screen modal-screen">
     <div class="modal-card">
       <h1 style="color:#FF3D57;">💀 ВЫ ПОГИБЛИ</h1>
-      <p class="subtitle" id="over-desc">Прогресс, монеты, оружие и прокачка сброшены — начинай сначала!</p>
+      <p class="subtitle" id="over-desc">Снаряжение и монеты раунда сброшены</p>
 
       <div class="summary-row cols-4">
         <div class="sum-box">
@@ -1513,6 +1477,7 @@
   </section>
 </div>
 
+<script src="./three.min.js"></script>
 <script>
 // Защита от жестов масштабирования iOS Safari
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => {
@@ -1521,108 +1486,30 @@
 
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// PWA-манифест и иконка
-(function setupInstallPrompt() {
-  try {
-    const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0B1020"/><circle cx="96" cy="96" r="56" fill="none" stroke="#00E5FF" stroke-width="8"/><circle cx="96" cy="96" r="14" fill="#FF3D57"/><path d="M96 22v24M96 146v24M22 96h24M146 96h24" stroke="#00E5FF" stroke-width="8" stroke-linecap="round"/></svg>`;
-    const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
-    const linkIcon = document.createElement('link');
-    linkIcon.rel = 'icon'; linkIcon.href = iconUrl;
-    document.head.appendChild(linkIcon);
-
-    const appleIcon = document.createElement('link');
-    appleIcon.rel = 'apple-touch-icon'; appleIcon.href = iconUrl;
-    document.head.appendChild(appleIcon);
-
-    const manifest = {
-      name: 'CYBER ARENA 3D', short_name: 'CyberArena', start_url: '.',
-      display: 'fullscreen', orientation: 'landscape',
-      background_color: '#0A0D16', theme_color: '#0A0D16',
-      icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
-    };
-    const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-    const mLink = document.createElement('link');
-    mLink.rel = 'manifest'; mLink.href = URL.createObjectURL(mBlob);
-    document.head.appendChild(mLink);
-  } catch (_) {}
-
-  let deferredPrompt = null;
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
-  document.getElementById('btn-install-app').addEventListener('click', async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null;
-    } else if (isIOS) {
-      alert('Чтобы вынести игру иконкой на главный экран iPhone:\n\n1. Открой игру в браузере Safari.\n2. Нажми кнопку «Поделиться» (квадрат со стрелкой вверх) внизу экрана.\n3. Выбери «На экран «Домой»».');
-    } else {
-      alert('Чтобы вынести игру иконкой на главный экран телефона:\n\n1. Нажми на три точки (⋮) в правом верхнем углу Chrome.\n2. Выбери «Добавить на гл. экран» или «Установить приложение».');
-    }
-  });
-})();
-
-// Надёжный загрузчик Three.js с таймаутом 4.5с на каждый сервер (исправляет вечную загрузку на iPhone)
-(function loadThree(urls, idx) {
+// Офлайн-запуск с локальной библиотекой ./three.min.js
+(function startOfflineGame() {
   const noteEl = document.getElementById('loading-note');
-  if (window.THREE) {
-    try { initGame(); } catch (err) {
-      noteEl.textContent = 'Ошибка запуска 3D: ' + (err && err.message ? err.message : err);
+  if (!window.THREE) {
+    if (noteEl) {
+      noteEl.textContent = 'Не найден локальный файл three.min.js рядом с index.html';
       noteEl.style.color = '#FF3D57';
     }
     return;
   }
-  if (idx >= urls.length) {
-    noteEl.textContent = isIOS
-      ? 'Не удалось загрузить 3D-движок. На iPhone открой игру через Safari (не встроенный просмотр Файлов/Telegram) и проверь интернет.'
-      : 'Нужен интернет для загрузки 3D-движка Three.js';
-    noteEl.style.color = '#FF3D57';
-    return;
-  }
-
-  noteEl.textContent = `Загрузка 3D-движка (${idx + 1}/${urls.length})...`;
-  let settled = false;
-  const s = document.createElement('script');
-  s.src = urls[idx];
-  s.async = true;
-
-  const timer = setTimeout(() => {
-    if (settled) return;
-    settled = true;
-    s.onload = s.onerror = null;
-    try { s.remove(); } catch (_) {}
-    loadThree(urls, idx + 1);
-  }, 4500);
-
-  s.onload = () => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timer);
-    if (!window.THREE) { loadThree(urls, idx + 1); return; }
-    try {
-      initGame();
-    } catch (err) {
+  try {
+    initGame();
+  } catch (err) {
+    if (noteEl) {
       noteEl.textContent = 'Ошибка запуска 3D: ' + (err && err.message ? err.message : err);
       noteEl.style.color = '#FF3D57';
     }
-  };
-  s.onerror = () => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timer);
-    try { s.remove(); } catch (_) {}
-    loadThree(urls, idx + 1);
-  };
-  document.head.appendChild(s);
-})([
-  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-  'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
-  'https://unpkg.com/three@0.128.0/build/three.min.js',
-  'https://fastly.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
-  'https://gcore.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
-], 0);
+  }
+})();
 
 function initGame() {
   const loadingNote = document.getElementById('loading-note');
   const startBtn = document.getElementById('btn-start');
-  loadingNote.textContent = '3D-арена и база готовы!';
+  if (loadingNote) loadingNote.style.display = 'none';
   startBtn.disabled = false;
 
   // ===================== АВТОСОХРАНЕНИЕ =====================
