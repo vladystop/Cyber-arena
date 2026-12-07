@@ -1282,6 +1282,15 @@
         </div>
       </div>
 
+      <div id="menu-checkpoint-box" style="margin: 10px 0 6px; text-align: left;">
+        <label for="menu-checkpoint-select" style="display:block; font-size:11px; color:#90CAF9; font-weight:700; letter-spacing:0.5px; margin-bottom:5px; text-transform:uppercase;">
+          🚩 Старт / Чекпоинт (каждые 5 раундов)
+        </label>
+        <select id="menu-checkpoint-select" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(0,229,255,0.35); background:rgba(12,18,32,0.92); color:#E3F2FD; font-size:13px; font-weight:700; outline:none; cursor:pointer;">
+          <option value="1">🏁 Раунд 1 (С начала)</option>
+        </select>
+      </div>
+
       <div id="loading-note">Загрузка...</div>
 
       <div class="btn-row-modal">
@@ -1522,7 +1531,7 @@ function initGame() {
   };
 
   const DEFAULT_SAVE = {
-    coins: 0, bankCoins: 0, runEarned: 0, bestWave: 1, currentWave: 1, totalKills: 0,
+    coins: 0, bankCoins: 0, runEarned: 0, bestWave: 1, maxCheckpoint: 1, currentWave: 1, totalKills: 0,
     upgrades: { damage: 1, fireRate: 1, maxHp: 1, speed: 1, mag: 1 },
     unlockedWeapons: ['rifle'], selectedWeapon: 'rifle',
     empUnlocked: false,
@@ -1532,6 +1541,11 @@ function initGame() {
     controls: JSON.parse(JSON.stringify(DEFAULT_CONTROLS))
   };
 
+  function calcMaxCheckpointFromWave(w) {
+    const val = Math.max(1, Number(w) || 1);
+    return val >= 5 ? Math.floor(val / 5) * 5 : 1;
+  }
+
   let saveData = loadSave();
   function loadSave() {
     try {
@@ -1539,12 +1553,21 @@ function initGame() {
       if (!raw) return JSON.parse(JSON.stringify(DEFAULT_SAVE));
       const p = JSON.parse(raw);
       const c = p.controls || {};
+      const parsedBest = Number(p.bestWave) || 1;
+      const parsedCur = Math.max(1, Number(p.currentWave) || 1);
+      const parsedMaxCp = Math.max(
+        1,
+        Number(p.maxCheckpoint) || 1,
+        calcMaxCheckpointFromWave(parsedBest),
+        calcMaxCheckpointFromWave(parsedCur)
+      );
       return {
         coins: Number(p.coins) || 0,
         bankCoins: Number(p.bankCoins) || 0,
         runEarned: Number(p.runEarned) || 0,
-        bestWave: Number(p.bestWave) || 1,
-        currentWave: Math.max(1, Number(p.currentWave) || 1),
+        bestWave: parsedBest,
+        maxCheckpoint: parsedMaxCp,
+        currentWave: parsedCur,
         totalKills: Number(p.totalKills) || 0,
         upgrades: {
           damage: Number(p.upgrades && p.upgrades.damage) || 1,
@@ -4734,17 +4757,64 @@ function initGame() {
     }
   }
 
+  const menuCheckpointSelect = document.getElementById('menu-checkpoint-select');
+
+  function syncStartButtonLabel() {
+    if (!startBtn) return;
+    const selVal = menuCheckpointSelect ? menuCheckpointSelect.value : '1';
+    if (selVal === 'resume' && saveData.currentWave > 1) {
+      startBtn.textContent = `ПРОДОЛЖИТЬ (РАУНД ${saveData.currentWave})`;
+    } else {
+      const targetCp = Math.max(1, Number(selVal) || 1);
+      startBtn.textContent = targetCp > 1
+        ? `ЧЕКПОИНТ: РАУНД ${targetCp}`
+        : 'НА БАЗУ (РАУНД 1)';
+    }
+  }
+
   function updateMenuSummary() {
     document.getElementById('menu-coins').textContent = saveData.coins;
     const bankEl = document.getElementById('menu-bank');
     if (bankEl) bankEl.textContent = saveData.bankCoins || 0;
     document.getElementById('menu-best').textContent = `Раунд ${saveData.bestWave}`;
     document.getElementById('menu-kills').textContent = saveData.totalKills;
-    if (startBtn) {
-      startBtn.textContent = (saveData.currentWave > 1)
-        ? `ПРОДОЛЖИТЬ (РАУНД ${saveData.currentWave})`
-        : 'НА БАЗУ!';
+
+    if (menuCheckpointSelect) {
+      const prevVal = menuCheckpointSelect.value;
+      const maxCp = Math.max(1, saveData.maxCheckpoint || 1, calcMaxCheckpointFromWave(saveData.bestWave));
+      saveData.maxCheckpoint = maxCp;
+      menuCheckpointSelect.innerHTML = '';
+
+      if (saveData.currentWave > 1) {
+        const optResume = document.createElement('option');
+        optResume.value = 'resume';
+        optResume.textContent = `▶ Продолжить текущий забег (Раунд ${saveData.currentWave})`;
+        menuCheckpointSelect.appendChild(optResume);
+      }
+
+      const optStart = document.createElement('option');
+      optStart.value = '1';
+      optStart.textContent = '🏁 Раунд 1 (С начала)';
+      menuCheckpointSelect.appendChild(optStart);
+
+      for (let cp = 5; cp <= maxCp; cp += 5) {
+        const opt = document.createElement('option');
+        opt.value = String(cp);
+        const starterBonus = (cp - 1) * 35;
+        opt.textContent = `🚩 Чекпоинт: Раунд ${cp} (Босс • старт 💰${starterBonus})`;
+        menuCheckpointSelect.appendChild(opt);
+      }
+
+      const hasPrev = Array.from(menuCheckpointSelect.options).some(o => o.value === prevVal);
+      if (hasPrev) {
+        menuCheckpointSelect.value = prevVal;
+      } else if (saveData.currentWave > 1) {
+        menuCheckpointSelect.value = 'resume';
+      } else {
+        menuCheckpointSelect.value = String(maxCp);
+      }
     }
+    syncStartButtonLabel();
   }
 
   function renderShop() {
@@ -4752,13 +4822,14 @@ function initGame() {
     const shopBankEl = document.getElementById('shop-bank');
     if (shopBankEl) shopBankEl.textContent = `🏦 ${saveData.bankCoins || 0}`;
     const totalAvail = getTotalCoins();
-    const isMilestone5 = (wave >= 5 && wave % 5 === 0);
-    document.getElementById('shop-header-title').textContent = isMilestone5
-      ? `🎉 УРОВЕНЬ ${wave} • БАЗА ПРОКАЧКИ`
+    const afterBoss5 = (wave > 1 && (wave - 1) % 5 === 0);
+    const nextBossWave = Math.ceil(wave / 5) * 5;
+    document.getElementById('shop-header-title').textContent = afterBoss5
+      ? `🎉 БОСС ПОВЕРЖЕН • БАЗА (РАУНД ${wave})`
       : `🛡️ БАЗА • ПРОКАЧКА И ОРУЖИЕ`;
-    document.getElementById('shop-sub-note').textContent = isMilestone5
-      ? `Начинается ${wave}-й уровень! Прокачайся или купи новое оружие перед выходом в бой`
-      : `На базе тебя никто не может ударить • После выхода ворота закроются до 5-го уровня`;
+    document.getElementById('shop-sub-note').textContent = afterBoss5
+      ? `Этап пройден! Прокачайся перед новым блоком (раунды ${wave}–${nextBossWave}, босс на ${nextBossWave}-м)`
+      : `На базе тебя никто не может ударить • Возврат на базу после победы над боссом на ${nextBossWave}-м раунде`;
 
     const upgList = document.getElementById('shop-upgrades-list');
     upgList.innerHTML = '';
@@ -5018,7 +5089,7 @@ function initGame() {
     enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
     clearFallingBombs();
 
-    const isBossWave = (num % 3 === 0);
+    const isBossWave = (num % 5 === 0);
     bossHazardType = isBossWave ? (Math.random() < 0.5 ? 'bombs' : 'poison') : 'none';
     poisonWaveActive = (bossHazardType === 'poison');
     bombRainActive = (bossHazardType === 'bombs');
@@ -5050,8 +5121,8 @@ function initGame() {
     spawnTimer = 0.4;
 
     if (isBossWave) {
-      // Кол-во боссов: раунд 3 -> 1, раунды 6 и 9 -> 2, раунд 12 -> 3, далее до 5
-      bossSquadCount = num <= 3 ? 1 : (num <= 9 ? 2 : Math.min(5, 3 + Math.floor((num - 12) / 6)));
+      // Кол-во боссов каждые 5 раундов: раунд 5 -> 1, раунд 10 -> 2, раунд 15 -> 3, далее до 5
+      bossSquadCount = num <= 5 ? 1 : (num <= 10 ? 2 : Math.min(5, 3 + Math.floor((num - 15) / 5)));
       if (bossSquadCount === 1) {
         const singleModes = ['drone', 'melee', 'ranged'];
         bossSquadMode = singleModes[Math.floor(Math.random() * singleModes.length)];
@@ -5148,16 +5219,68 @@ function initGame() {
     } catch (_) {}
   }
 
-  function startNewSessionOnBase() {
+  function buildFreshRunSaveFromCurrent(startWave) {
+    const keptControls = saveData.controls || JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
+    const keptBest = Math.max(saveData.bestWave || 1, startWave);
+    const keptMaxCp = Math.max(saveData.maxCheckpoint || 1, calcMaxCheckpointFromWave(keptBest));
+    const keptTotalKills = saveData.totalKills || 0;
+    const keptBank = saveData.bankCoins || 0;
+    const keptInvSlots = getInvCapacity();
+    const keptRareInv = Array.isArray(saveData.inventory)
+      ? saveData.inventory.filter(it => isRareArmor(it))
+      : [];
+    const oldEq = saveData.equipment || {};
+    const keptRareEq = {
+      helmet: isRareArmor(oldEq.helmet) ? oldEq.helmet : null,
+      chest:  isRareArmor(oldEq.chest)  ? oldEq.chest  : null,
+      legs:   isRareArmor(oldEq.legs)   ? oldEq.legs   : null,
+      boots:  isRareArmor(oldEq.boots)  ? oldEq.boots  : null,
+      mod1: null,
+      mod2: null
+    };
+    const starterCoins = startWave > 1 ? (startWave - 1) * 35 : 0;
+    const fresh = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+    fresh.coins = starterCoins;
+    fresh.runEarned = 0;
+    fresh.bankCoins = keptBank;
+    fresh.bestWave = keptBest;
+    fresh.maxCheckpoint = keptMaxCp;
+    fresh.currentWave = startWave;
+    fresh.totalKills = keptTotalKills;
+    fresh.invSlots = keptInvSlots;
+    fresh.inventory = keptRareInv;
+    fresh.equipment = keptRareEq;
+    fresh.controls = keptControls;
+    return fresh;
+  }
+
+  function startNewSessionOnBase(forceCheckpointWave = null) {
     enterFullscreenAndLandscape();
     pickups.forEach(p => scene.remove(p.mesh)); pickups.length = 0;
     particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
     tracers.forEach(t => scene.remove(t.line)); tracers.length = 0;
 
-    wave = Math.max(1, saveData.currentWave || 1);
-    runKills = 0; runCoins = saveData.runEarned || 0; diedByPoison = false; diedByBomb = false; diedByFall = false;
+    let chosenMode = forceCheckpointWave !== null
+      ? String(forceCheckpointWave)
+      : (menuCheckpointSelect ? menuCheckpointSelect.value : 'resume');
+
+    if (chosenMode === 'resume' && saveData.currentWave > 1) {
+      wave = Math.max(1, saveData.currentWave || 1);
+      runKills = 0;
+      runCoins = saveData.runEarned || 0;
+    } else {
+      const targetWave = Math.max(1, Number(chosenMode) || 1);
+      saveData = buildFreshRunSaveFromCurrent(targetWave);
+      wave = targetWave;
+      runKills = 0;
+      runCoins = 0;
+      persistSave(false);
+    }
+
+    diedByPoison = false; diedByBomb = false; diedByFall = false;
     camShake = 0; recoilAmt = 0;
     equipWeapon(saveData.selectedWeapon);
+    updateEmpButtonUI();
     returnToBase(false);
     if (isMobileUI) {
       zoneHints.classList.add('show');
@@ -5185,6 +5308,7 @@ function initGame() {
     // а рюкзак, его размер и вся редкая броня (сет 5–6) сохраняются!
     const keptControls = saveData.controls || JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
     const keptBest = Math.max(saveData.bestWave || 1, finalWave);
+    const keptMaxCp = Math.max(saveData.maxCheckpoint || 1, calcMaxCheckpointFromWave(keptBest));
     const keptTotalKills = saveData.totalKills || 0;
     const keptInvSlots = getInvCapacity();
     const keptRareInv = Array.isArray(saveData.inventory)
@@ -5204,6 +5328,8 @@ function initGame() {
     saveData = JSON.parse(JSON.stringify(DEFAULT_SAVE));
     saveData.bankCoins = newBankTotal;
     saveData.bestWave = keptBest;
+    saveData.maxCheckpoint = keptMaxCp;
+    saveData.currentWave = 1;
     saveData.totalKills = keptTotalKills;
     saveData.invSlots = keptInvSlots;
     saveData.inventory = keptRareInv;
@@ -5221,9 +5347,14 @@ function initGame() {
       : (diedByBomb
         ? 'Тебя накрыл дождь из бомб 💣!'
         : (diedByFall ? 'Ты разбился при падении с высоты!' : 'Ты погиб в бою!'));
+    const cpNote = keptMaxCp > 1 ? ` Доступен чекпоинт: Раунд ${keptMaxCp} 🚩.` : '';
     document.getElementById('over-desc').textContent =
-      `${causeText} В общий банк зачислено 20% (+${bankGain} 🏦). Всего накоплено: ${newBankTotal} 🏦.`;
+      `${causeText} В общий банк зачислено 20% (+${bankGain} 🏦). Всего накоплено: ${newBankTotal} 🏦.${cpNote}`;
     document.getElementById('over-wave').textContent = finalWave;
+    const restartBtnEl = document.getElementById('btn-restart');
+    if (restartBtnEl) {
+      restartBtnEl.textContent = keptMaxCp > 1 ? `С ЧЕКПОИНТА (РАУНД ${keptMaxCp})` : 'ЗАНОВО (РАУНД 1)';
+    }
     document.getElementById('over-kills').textContent = finalKills;
     document.getElementById('over-earned').textContent = `${finalEarned}`;
     const bankGainEl = document.getElementById('over-bank-gain');
@@ -5656,16 +5787,20 @@ function initGame() {
             spawnTimer = Math.max(0.55, 1.75 - wave * 0.09);
           }
         } else if (enemies.length === 0) {
-          const waveBonus = 25 + wave * 12;
+          const clearedWave = wave;
+          const waveBonus = 25 + clearedWave * 12;
           addRunCoins(waveBonus);
-          const nextWave = wave + 1;
+          const nextWave = clearedWave + 1;
           wave = nextWave;
           saveData.currentWave = wave;
           if (wave > saveData.bestWave) saveData.bestWave = wave;
+          if (wave % 5 === 0) {
+            saveData.maxCheckpoint = Math.max(saveData.maxCheckpoint || 1, wave);
+          }
           persistSave(true);
 
-          // На старте 5-го уровня (и далее каждые 5 уровней: 5, 10, 15...) автоматически возвращаем на базу в магазин!
-          if (nextWave % 5 === 0) {
+          // После победы в каждом 5-м раунде (5, 10, 15...) автоматически возвращаем на базу в магазин!
+          if (clearedWave % 5 === 0) {
             returnToBase(true);
             return;
           } else {
@@ -6288,8 +6423,14 @@ function initGame() {
     setTimeout(handleViewportResize, 350);
   });
 
-  startBtn.addEventListener('click', startNewSessionOnBase);
-  document.getElementById('btn-restart').addEventListener('click', startNewSessionOnBase);
+  if (menuCheckpointSelect) {
+    menuCheckpointSelect.addEventListener('change', syncStartButtonLabel);
+  }
+  startBtn.addEventListener('click', () => startNewSessionOnBase(null));
+  document.getElementById('btn-restart').addEventListener('click', () => {
+    const cp = Math.max(1, saveData.maxCheckpoint || 1);
+    startNewSessionOnBase(cp);
+  });
   btnExitBase.addEventListener('click', exitBaseButtonClick);
 
   document.getElementById('btn-shop-play').addEventListener('click', () => {
