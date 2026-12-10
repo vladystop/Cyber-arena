@@ -1343,6 +1343,95 @@
   }
   #story-loot-banner.show { opacity: 1; }
 
+
+  /* ===================== КАТСЦЕНЫ (КИНОПОЛОСЫ, СУБТИТРЫ, ЗАТЕМНЕНИЕ) ===================== */
+  #cutscene-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 28;
+    pointer-events: none;
+    display: none;
+  }
+  #cutscene-overlay.active { display: block; }
+  .cs-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    height: 11vh;
+    background: #020408;
+    z-index: 29;
+    transition: transform 0.35s ease;
+  }
+  #cs-bar-top { top: 0; border-bottom: 1px solid rgba(0, 229, 255, 0.22); }
+  #cs-bar-bot { bottom: 0; border-top: 1px solid rgba(0, 229, 255, 0.22); }
+  #cutscene-fade {
+    position: fixed;
+    inset: 0;
+    background: #000000;
+    opacity: 0;
+    z-index: 27;
+    pointer-events: none;
+    transition: opacity 0.25s linear;
+  }
+  #cutscene-stamp {
+    position: fixed;
+    left: max(18px, env(safe-area-inset-left));
+    top: 3.2vh;
+    z-index: 31;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    color: #00E5FF;
+    text-transform: uppercase;
+    text-shadow: 0 0 12px rgba(0, 229, 255, 0.7);
+  }
+  #btn-cutscene-skip {
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right));
+    top: 2.3vh;
+    z-index: 32;
+    pointer-events: auto;
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(255, 215, 64, 0.65);
+    background: rgba(14, 20, 34, 0.88);
+    color: #FFD740;
+    font-size: 11.5px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+  }
+  #btn-cutscene-skip:active { transform: scale(0.95); }
+  #cutscene-sub-box {
+    position: fixed;
+    left: 50%;
+    bottom: 13vh;
+    transform: translateX(-50%);
+    z-index: 31;
+    width: min(640px, 90vw);
+    background: rgba(6, 10, 20, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(0, 229, 255, 0.48);
+    border-radius: 14px;
+    padding: 10px 16px;
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+  }
+  #cutscene-speaker {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  #cutscene-text {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #F4F9FF;
+    line-height: 1.4;
+  }
+
 </style>
 </head>
 <body>
@@ -1427,6 +1516,19 @@
 </div>
 <div id="hitmarker"></div>
 <div id="wave-banner">РАУНД 1</div>
+
+
+<div id="cutscene-fade"></div>
+<div id="cutscene-overlay">
+  <div class="cs-bar" id="cs-bar-top"></div>
+  <div class="cs-bar" id="cs-bar-bot"></div>
+  <div id="cutscene-stamp">ГЛАВА 1 • СЕКТОР-0</div>
+  <button id="btn-cutscene-skip">ПРОПУСТИТЬ ⏭</button>
+  <div id="cutscene-sub-box">
+    <div id="cutscene-speaker" style="color:#00E5FF;">📡 СВЯЗНОЙ «ВЕКТОР-7»</div>
+    <div id="cutscene-text">...</div>
+  </div>
+</div>
 
 <div id="story-objective-pill">🎯 Задача: ...</div>
 <div id="story-radio-box">
@@ -2308,11 +2410,25 @@ function initGame() {
     return m;
   }
 
+  const storyEnvLights = [];
+  const storyAnimProps = [];
+
+  function addStoryLight(color, intensity, distance, x, y, z, flicker = false) {
+    const l = new THREE.PointLight(color, intensity, distance);
+    l.position.set(x, y, z);
+    scene.add(l);
+    storyEnvLights.push({ light: l, baseIntensity: intensity, flicker, phase: Math.random() * 10 });
+    return l;
+  }
+
   function clearAllWorldGeometry() {
     worldMeshes.forEach(m => scene.remove(m));
     worldMeshes.length = 0;
     arenaDecoMeshes.forEach(m => scene.remove(m));
     arenaDecoMeshes.length = 0;
+    storyEnvLights.forEach(o => scene.remove(o.light));
+    storyEnvLights.length = 0;
+    storyAnimProps.length = 0;
     solidAABBs.length = 0;
     walkSurfaces.length = 0;
   }
@@ -2390,7 +2506,12 @@ function initGame() {
     scene.fog = new THREE.Fog(0x0b1020, 38, 125);
     hemi.color.setHex(0x90caf9);
     hemi.groundColor.setHex(0x1a1e2e);
+    hemi.intensity = 0.92;
     dirLight.color.setHex(0xfff4e0);
+    dirLight.intensity = 0.88;
+    underLightMain.visible = true;
+    underLightN.visible = true;
+    underLightS.visible = true;
     baseLight.visible = true;
 
   // 1. Земля 120×120 (с вырезами под спуски в подземку и зелёной зоной базы)
@@ -4527,6 +4648,13 @@ function initGame() {
     const activePlay = (name === 'PLAY');
     const editingControls = (name === 'CONTROLS');
 
+    const inCutscene = (name === 'CUTSCENE');
+    const csOverlay = document.getElementById('cutscene-overlay');
+    if (csOverlay) csOverlay.classList.toggle('active', inCutscene);
+    if (!inCutscene) {
+      const csFade = document.getElementById('cutscene-fade');
+      if (csFade) csFade.style.opacity = '0';
+    }
     controlsEditorBar.classList.toggle('active', editingControls);
     crosshairEl.classList.toggle('active', activePlay && !inBaseMode);
     fireZoneRing.classList.toggle('active', isMobileUI && ((activePlay && !inBaseMode) || editingControls));
@@ -5653,445 +5781,865 @@ function initGame() {
   }
 
 
-  // ===================== СЮЖЕТНАЯ КАМПАНИЯ: 5 ГЛАВ × 3 МИССИИ + 5 УНИКАЛЬНЫХ 3D-КАРТ =====================
+  // ===================== СЮЖЕТНАЯ КАМПАНИЯ: 5 ГЛАВ × 3 МИССИИ + КАТСЦЕНЫ + 5 СТИЛИЗОВАННЫХ 3D-КАРТ =====================
   const STORY_CHAPTERS = [
     {
       id: 1,
       title: 'Глава 1: Сектор-0 «Карантинная лаборатория»',
-      desc: 'Холодный бело-голубой комплекс. Выход из криошлюза без оружия, поиск первого снаряжения и прорыв периметра.',
-      mapName: 'Лаборатория Сектор-0'
+      desc: 'Тёмный закрытый подземный комплекс с аварийным светом, криокамерой пробуждения и герметичными отсеками.',
+      mapName: 'Тёмная лаборатория Сектор-0'
     },
     {
       id: 2,
       title: 'Глава 2: Полигон «Нео-Аркадия»',
-      desc: 'Открытый испытательный полигон с двумя снайперскими башнями, эстакадами и ретрансляторами связи.',
-      mapName: 'Полигон Нео-Аркадия'
+      desc: 'Ночной тактический полигон под открытым небом с двумя снайперскими башнями, эстакадой и бункерами.',
+      mapName: 'Ночной полигон Нео-Аркадия'
     },
     {
       id: 3,
       title: 'Глава 3: Блок «Реакторный цех»',
-      desc: 'Тёмно-оранжевый энергоблок с центральным реактором, мостиками над турбинами и роем боевых дронов.',
+      desc: 'Индустриальный энергоблок с вращающимся 3D-ядром реактора, плазменными каналами в полу и эстакадой.',
       mapName: 'Реакторный цех'
     },
     {
       id: 4,
       title: 'Глава 4: Узел «Серверный архив»',
-      desc: 'Лабиринт квантовых серверов. В середине главы (миссия 4.2) спрятан супер-сет брони (случайно: Инферно или Токсин)!',
-      mapName: 'Серверный архив'
+      desc: 'Закрытый тёмно-изумрудный дата-центр с мигающими мейнфреймами. В 4.2 ждёт золотое хранилище с супер-сетом брони!',
+      mapName: 'Дата-центр «Архив»'
     },
     {
       id: 5,
       title: 'Глава 5: Цитадель «Ядро Оракула»',
-      desc: 'Багрово-фиолетовый командный комплекс. Финальный штурм цитадели и отключение центрального ИИ.',
-      mapName: 'Ядро Оракула'
+      desc: 'Багрово-фиолетовый командный зал с квантовым обелиском, вращающимися гирокольцами и финальной битвой.',
+      mapName: 'Цитадель «Ядро Оракула»'
     }
   ];
 
-  // Прогрессия находок по миссиям:
-  // Старт 1.1: вообще без оружия и без брони!
-  // 1.1: находим Автомат + Шлем «Рекрут»
-  // 1.2: находим Торс и Штаны «Рекрут»
-  // 1.3: находим Ботинки «Рекрут» (полный Сет 1)
-  // 2.1: находим Шлем и Торс «Штурмовик» (Сет 2)
-  // 2.2: находим Дробовик + Штаны и Ботинки «Штурмовик» (полный Сет 2)
-  // 2.3: находим ЭМИ-пульс
-  // 3.1: находим Шлем и Торс «Кибер-Страж» (Сет 3)
-  // 3.2: находим Снайперку + Штаны и Ботинки «Кибер-Страж» (полный Сет 3)
-  // 3.3: находим Плазмаган
-  // 4.1: находим Шлем и Торс «Титан» (Сет 4)
-  // 4.2 (СЕРЕДИНА 4 ГЛАВЫ): находим СУПЕР-СЕТ БРОНИ (случайно полный Сет 5 «Инферно» ИЛИ полный Сет 6 «Токсин»)!
-  // 4.3: находим Лазерную пушку
-  // 5.1 - 5.3: финальный штурм в полной экипировке!
-
+  // Каждая миссия имеет:
+  // - introCutscene: 3D-пролёты камеры с субтитрами и кинополосами
+  // - phases: массив из 2–3 волн врагов (чтобы миссии длились 1.5–3 минуты, а не 20 секунд!)
+  // - waitForWeapon: в 1.1 сначала идём безоружным из тёмной криокамеры к автомату, затем срабатывает тревога!
+  // - terminalAmbush: при взломе каждого терминала сбрасывается отряд перехвата!
+  // - holdReinforcements: во время удержания (4.2) каждые 11 секунд выходят подкрепления!
   const STORY_MISSIONS = [
-    // ГЛАВА 1
+    // ==================== ГЛАВА 1: ТЁМНАЯ КАРАНТИННАЯ ЛАБОРАТОРИЯ ====================
     {
-      index: 1, chapter: 1, code: '1.1', title: 'Пробуждение в шлюзе',
+      index: 1, chapter: 1, code: '1.1', title: 'Пробуждение во тьме',
       type: 'clear',
-      objText: 'Найдите оружие в капсуле и зачистите лабораторный отсек',
+      waitForWeapon: true,
+      objText: 'Выйдите из тёмной криокамеры, найдите Автомат и отобейте 3 волны охраны',
       lootPreview: 'Находки: 🔫 Автомат, 🪖 Шлем «Рекрут»',
-      rewardBank: 60,
-      spawnPos: { x: 0, y: 0, z: 42 },
+      rewardBank: 70,
+      spawnPos: { x: 0, y: 0, z: 50 },
+      introCutscene: [
+        {
+          fadeFromBlack: true, dur: 3.4,
+          from: [0, 0.8, 52.5], to: [0, 1.75, 49.5],
+          lookFrom: [0, 3.8, 46], lookTo: [0, 1.5, 38],
+          speaker: '⚠️ СИСТЕМА КРИО-ШЛЮЗА #07', color: '#FF3D57',
+          text: 'Аварийное размораживание... Питание Сектора-0 переведено на резерв. Все выходы заблокированы.'
+        },
+        {
+          dur: 3.6,
+          from: [0, 2.2, 43], to: [2.5, 2.0, 28],
+          lookFrom: [0, 1.0, 24], lookTo: [0, 1.0, 22],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
+          text: 'Приём! Ты очнулся в темноте и без оружия. Выбирайся из криокамеры и хватай синюю капсулу с Автоматом в коридоре!'
+        },
+        {
+          dur: 3.2,
+          from: [-10, 3.0, 8], to: [10, 2.6, -4],
+          lookFrom: [0, 1.4, -18], lookTo: [0, 1.4, -26],
+          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57',
+          text: 'Обнаружен неавторизованный субъект в карантинном блоке. Направляю патрульные группы зачистки.'
+        }
+      ],
       radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Приём! Криокапсула вскрыта, но ты безоружен. Беги вперёд к синей капсуле снабжения — там оставлен автомат!' },
-        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Внимание: обнаружен неавторизованный субъект в Секторе-0. Активирован протокол зачистки.' }
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Ты без оружия! Пройди через шлюз криокамеры вперёд и забери Автомат из синей капсулы.' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Отличная работа! Ствол при тебе. Двигаемся дальше к шлюзу изоляции.' },
+      radioOnWeapon: { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Тревога! Субъект вооружился! Активирую 3 волны охраны Сектора-0!' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Три волны отбиты! Шлем на тебе, ствол при тебе — идём взламывать изоляцию.' },
       lootCrates: [
-        { kind: 'weapon', weaponId: 'rifle', label: '🔫 Автомат', x: 0, y: 0, z: 26 },
-        { kind: 'armor', setId: 1, slots: ['helmet'], label: '🪖 Шлем «Рекрут»', x: -12, y: 0, z: 6 }
+        { kind: 'weapon', weaponId: 'rifle', label: '🔫 Автомат', x: 0, y: 0, z: 24 },
+        { kind: 'armor', setId: 1, slots: ['helmet'], label: '🪖 Шлем «Рекрут»', x: -16, y: 0, z: 4 }
       ],
-      enemies: [
-        { role: 'melee', x: -8, y: 0, z: 4 },
-        { role: 'melee', x: 8, y: 0, z: 4 },
-        { role: 'melee', x: 0, y: 0, z: -12 },
-        { role: 'shooter', x: 0, y: 0, z: -24 }
+      phases: [
+        [
+          { role: 'melee', x: -8, y: 0, z: 4 },
+          { role: 'melee', x: 8, y: 0, z: 4 },
+          { role: 'melee', x: 0, y: 0, z: -4 },
+          { role: 'shooter', x: -14, y: 0, z: -6 },
+          { role: 'shooter', x: 14, y: 0, z: -6 }
+        ],
+        [
+          { role: 'melee', x: -18, y: 0, z: -22 },
+          { role: 'melee', x: 18, y: 0, z: -22 },
+          { role: 'shooter', x: -8, y: 0, z: -28 },
+          { role: 'shooter', x: 8, y: 0, z: -28 },
+          { role: 'melee', x: 0, y: 0, z: -18 },
+          { role: 'shooter', x: 0, y: 0, z: -34 }
+        ],
+        [
+          { role: 'heavy', x: 0, y: 0, z: -34 },
+          { role: 'melee', x: -12, y: 0, z: -26 },
+          { role: 'melee', x: 12, y: 0, z: -26 },
+          { role: 'shooter', x: -20, y: 0, z: -36 },
+          { role: 'shooter', x: 20, y: 0, z: -36 },
+          { role: 'melee', x: 0, y: 0, z: -20 }
+        ]
       ]
     },
     {
       index: 2, chapter: 1, code: '1.2', title: 'Взлом изоляции',
       type: 'terminals',
-      objText: 'Активируйте 2 аварийных терминала и зачистите охрану',
+      objText: 'Активируйте 3 аварийных терминала и отобейте отряды перехвата',
       lootPreview: 'Находки: 🦺 Торс и 👖 Штаны «Рекрут»',
-      rewardBank: 75,
-      spawnPos: { x: 0, y: 0, z: 42 },
-      radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Главные гермоворота заблокированы. Подойди к двум жёлтым терминалам в крыльях лаборатории и сними блокировку.' }
+      rewardBank: 90,
+      spawnPos: { x: 0, y: 0, z: 48 },
+      introCutscene: [
+        {
+          dur: 3.4,
+          from: [-24, 3.2, 6], to: [24, 3.2, 6],
+          lookFrom: [-24, 1.5, -6], lookTo: [24, 1.5, -6],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
+          text: 'Гермоворота лаборатории закрыты на 3 аварийных замка. При взломе каждого «Оракул» сбросит подкрепление — будь готов!'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Шлюз открыт! Впереди главный ангар Сектора-0, там стоит тяжёлый страж.' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Собери броню в центральном зале и активируй все 3 жёлтых терминала!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Блокировка снята! Впереди главный ангар Сектора-0 — там дежурит страж периметра.' },
       lootCrates: [
-        { kind: 'armor', setId: 1, slots: ['chest', 'legs'], label: '🛡️ Броня «Рекрут» (Торс + Штаны)', x: 0, y: 0, z: 8 }
+        { kind: 'armor', setId: 1, slots: ['chest', 'legs'], label: '🛡️ Броня «Рекрут» (Торс + Штаны)', x: 0, y: 0, z: 22 }
       ],
       terminals: [
-        { label: 'Терминал А', x: -24, y: 0, z: -8 },
-        { label: 'Терминал Б', x:  24, y: 0, z: -8 }
+        { label: 'Терминал Запад', x: -26, y: 0, z: -6 },
+        { label: 'Терминал Восток', x: 26, y: 0, z: -6 },
+        { label: 'Главный шлюз', x: 0, y: 0, z: -38 }
       ],
-      enemies: [
-        { role: 'melee', x: -20, y: 0, z: -4 },
-        { role: 'shooter', x: 20, y: 0, z: -4 },
-        { role: 'melee', x: -10, y: 0, z: -22 },
-        { role: 'shooter', x: 10, y: 0, z: -22 },
-        { role: 'melee', x: 0, y: 0, z: -34 }
+      terminalAmbush: [
+        [
+          { role: 'melee', x: -16, y: 0, z: 4 },
+          { role: 'melee', x: -12, y: 0, z: -22 },
+          { role: 'shooter', x: 0, y: 0, z: -8 },
+          { role: 'shooter', x: -24, y: 0, z: -26 }
+        ],
+        [
+          { role: 'melee', x: 16, y: 0, z: 4 },
+          { role: 'melee', x: 12, y: 0, z: -22 },
+          { role: 'shooter', x: 0, y: 0, z: -8 },
+          { role: 'heavy', x: 22, y: 0, z: -26 }
+        ],
+        [
+          { role: 'heavy', x: -8, y: 0, z: -28 },
+          { role: 'heavy', x: 8, y: 0, z: -28 },
+          { role: 'shooter', x: -20, y: 0, z: -38 },
+          { role: 'shooter', x: 20, y: 0, z: -38 },
+          { role: 'melee', x: 0, y: 0, z: -22 }
+        ]
+      ],
+      phases: [
+        [
+          { role: 'melee', x: -18, y: 0, z: -4 },
+          { role: 'shooter', x: 18, y: 0, z: -4 },
+          { role: 'melee', x: -8, y: 0, z: -22 },
+          { role: 'shooter', x: 8, y: 0, z: -22 },
+          { role: 'melee', x: 0, y: 0, z: -32 },
+          { role: 'shooter', x: -22, y: 0, z: -32 }
+        ]
       ]
     },
     {
       index: 3, chapter: 1, code: '1.3', title: 'Прорыв периметра',
       type: 'clear',
-      objText: 'Уничтожьте стража ангара и прорвитесь на полигон',
+      objText: 'Прорвите 2 волны охраны и уничтожьте босса «Цербер-1»',
       lootPreview: 'Находки: 🥾 Ботинки «Рекрут» (полный сет 1)',
-      rewardBank: 100,
-      spawnPos: { x: 0, y: 0, z: 42 },
+      rewardBank: 120,
+      spawnPos: { x: 0, y: 0, z: 48 },
+      introCutscene: [
+        {
+          dur: 3.6,
+          from: [0, 3.0, 12], to: [0, 2.4, -14],
+          lookFrom: [0, 1.8, -34], lookTo: [0, 2.2, -34],
+          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57',
+          text: 'Внимание: субъект приблизился к выходу из комплекса. Активирую боевого стража «Цербер-1»!'
+        }
+      ],
       radioStart: [
-        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Выход из карантинной зоны запрещён. Боевой модуль «Цербер-1» переведён в режим уничтожения.' }
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Сначала пробей охрану ангара, потом выйдет сам босс! Не забудь ботинки справа от входа.' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Периметр прорван! Ты вышел на открытый полигон «Нео-Аркадия».' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: '«Цербер-1» уничтожен! Шлюз распахнут — выходим на ночной полигон «Нео-Аркадия»!' },
       lootCrates: [
-        { kind: 'armor', setId: 1, slots: ['boots'], label: '🥾 Ботинки «Рекрут»', x: 14, y: 0, z: 18 }
+        { kind: 'armor', setId: 1, slots: ['boots'], label: '🥾 Ботинки «Рекрут»', x: 16, y: 0, z: 24 }
       ],
-      enemies: [
-        { role: 'boss', x: 0, y: 0, z: -24 },
-        { role: 'melee', x: -14, y: 0, z: -12 },
-        { role: 'melee', x: 14, y: 0, z: -12 },
-        { role: 'shooter', x: -18, y: 0, z: -28 },
-        { role: 'shooter', x: 18, y: 0, z: -28 }
+      phases: [
+        [
+          { role: 'melee', x: -16, y: 0, z: 4 },
+          { role: 'melee', x: 16, y: 0, z: 4 },
+          { role: 'shooter', x: -14, y: 0, z: -8 },
+          { role: 'shooter', x: 14, y: 0, z: -8 },
+          { role: 'heavy', x: 0, y: 0, z: -10 },
+          { role: 'melee', x: 0, y: 0, z: 4 }
+        ],
+        [
+          { role: 'heavy', x: -14, y: 0, z: -26 },
+          { role: 'heavy', x: 14, y: 0, z: -26 },
+          { role: 'shooter', x: -22, y: 0, z: -20 },
+          { role: 'shooter', x: 22, y: 0, z: -20 },
+          { role: 'melee', x: -6, y: 0, z: -20 },
+          { role: 'melee', x: 6, y: 0, z: -20 }
+        ],
+        [
+          { role: 'boss', x: 0, y: 0, z: -34 },
+          { role: 'melee', x: -14, y: 0, z: -22 },
+          { role: 'melee', x: 14, y: 0, z: -22 },
+          { role: 'shooter', x: -22, y: 0, z: -36 },
+          { role: 'shooter', x: 22, y: 0, z: -36 }
+        ]
       ]
     },
 
-    // ГЛАВА 2
+    // ==================== ГЛАВА 2: НОЧНОЙ ПОЛИГОН «НЕО-АРКАДИЯ» ====================
     {
       index: 4, chapter: 2, code: '2.1', title: 'Перехват связи',
       type: 'terminals',
-      objText: 'Перехватите 3 ретранслятора на полигоне',
+      objText: 'Перехватите 3 ретранслятора под огнём снайперов и ниндзя',
       lootPreview: 'Находки: 🪖 Шлем и 🦺 Торс «Штурмовик» (Сет 2)',
-      rewardBank: 115,
-      spawnPos: { x: 0, y: 0, z: 44 },
-      radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'На полигоне работают 3 ретранслятора «Оракула». Перехвати их, но берегись снайперов на вышках!' }
+      rewardBank: 135,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.6,
+          from: [-28, 13, 28], to: [24, 11, -18],
+          lookFrom: [0, 3, 0], lookTo: [-34, 10.8, -30],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
+          text: 'Мы на открытом ночном полигоне «Нео-Аркадия». На вышках засели снайперы! Перехвати 3 ретранслятора, чтобы заглушить их радар.'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Сигнал перехвачен! Я засёк оружейный контейнер в центре полигона.' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Используй бетонные щиты и центральный мост как укрытие от снайперов!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Частоты перехвачены! На полигоне обнаружен контейнер с дробовиком.' },
       lootCrates: [
-        { kind: 'armor', setId: 2, slots: ['helmet', 'chest'], label: '🛡️ Броня «Штурмовик» (Шлем + Торс)', x: -16, y: 0, z: 16 }
+        { kind: 'armor', setId: 2, slots: ['helmet', 'chest'], label: '🛡️ Броня «Штурмовик» (Шлем + Торс)', x: -18, y: 0, z: 24 }
       ],
       terminals: [
-        { label: 'Ретранслятор 1', x: -28, y: 0, z: 10 },
-        { label: 'Ретранслятор 2', x:  28, y: 0, z: 10 },
-        { label: 'Ретранслятор 3', x:   0, y: 0, z: -32 }
+        { label: 'Ретранслятор Запад', x: -30, y: 0, z: 10 },
+        { label: 'Ретранслятор Восток', x: 30, y: 0, z: 10 },
+        { label: 'Северный узел связи', x: 0, y: 0, z: -40 }
       ],
-      enemies: [
-        { role: 'sniper', x: -34, y: 10.8, z: -30 },
-        { role: 'ninja', x: -16, y: 0, z: 0 },
-        { role: 'ninja', x: 16, y: 0, z: 0 },
-        { role: 'shooter', x: -14, y: 0, z: -24 },
-        { role: 'shooter', x: 14, y: 0, z: -24 },
-        { role: 'melee', x: 0, y: 0, z: -18 }
+      terminalAmbush: [
+        [
+          { role: 'ninja', x: -24, y: 0, z: -6 },
+          { role: 'ninja', x: -10, y: 0, z: 10 },
+          { role: 'shooter', x: -28, y: 0, z: 26 },
+          { role: 'drone', x: -16, y: 3.5, z: 0 }
+        ],
+        [
+          { role: 'ninja', x: 24, y: 0, z: -6 },
+          { role: 'ninja', x: 10, y: 0, z: 10 },
+          { role: 'shooter', x: 28, y: 0, z: 26 },
+          { role: 'drone', x: 16, y: 3.5, z: 0 }
+        ],
+        [
+          { role: 'heavy', x: -10, y: 0, z: -26 },
+          { role: 'heavy', x: 10, y: 0, z: -26 },
+          { role: 'ninja', x: -18, y: 0, z: -36 },
+          { role: 'ninja', x: 18, y: 0, z: -36 },
+          { role: 'drone', x: 0, y: 4.0, z: -24 }
+        ]
+      ],
+      phases: [
+        [
+          { role: 'sniper', x: -35, y: 10.8, z: -30 },
+          { role: 'ninja', x: -16, y: 0, z: 4 },
+          { role: 'ninja', x: 16, y: 0, z: 4 },
+          { role: 'shooter', x: -14, y: 0, z: -24 },
+          { role: 'shooter', x: 14, y: 0, z: -24 },
+          { role: 'melee', x: 0, y: 0, z: -18 },
+          { role: 'drone', x: 0, y: 3.6, z: -6 }
+        ]
       ]
     },
     {
       index: 5, chapter: 2, code: '2.2', title: 'Оружейный склад',
       type: 'clear',
-      objText: 'Заберите дробовик из капсулы и зачистите полигон',
+      objText: 'Заберите Дробовик и отобейте 3 волны штурмовиков и дронов',
       lootPreview: 'Находки: 💥 Дробовик, 👖 Штаны и 🥾 Ботинки «Штурмовик»',
-      rewardBank: 130,
-      spawnPos: { x: 0, y: 0, z: 44 },
-      radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'В центральном бункере лежит мощный дробовик — идеально против ниндзя в ближнем бою!' }
+      rewardBank: 155,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.4,
+          from: [12, 4.5, 24], to: [-8, 3.2, 8],
+          lookFrom: [0, 1.0, 12], lookTo: [0, 1.0, 12],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
+          text: 'Прямо перед мостом стоит оружейная капсула с Дробовиком. Хватай его — в ближнем бою он разносит ниндзя с пары выстрелов!'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Арсенал пополнен. Осталось зачистить высоты полигона перед входом в реакторный блок.' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Бери Дробовик впереди и держи оборону — идут 3 волны противника!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Полигон дрожит от твоей стрельбы! Осталось зачистить обе снайперские вышки.' },
       lootCrates: [
         { kind: 'weapon', weaponId: 'shotgun', label: '💥 Дробовик', x: 0, y: 0, z: 12 },
-        { kind: 'armor', setId: 2, slots: ['legs', 'boots'], label: '🛡️ Броня «Штурмовик» (Штаны + Ботинки)', x: 20, y: 0, z: -10 }
+        { kind: 'armor', setId: 2, slots: ['legs', 'boots'], label: '🛡️ Броня «Штурмовик» (Штаны + Ботинки)', x: 22, y: 0, z: -8 }
       ],
-      enemies: [
-        { role: 'ninja', x: -12, y: 0, z: 4 },
-        { role: 'ninja', x: 12, y: 0, z: 4 },
-        { role: 'heavy', x: 0, y: 0, z: -14 },
-        { role: 'drone', x: -18, y: 3.2, z: -16 },
-        { role: 'drone', x: 18, y: 3.2, z: -16 },
-        { role: 'shooter', x: -22, y: 0, z: -28 },
-        { role: 'shooter', x: 22, y: 0, z: -28 }
+      phases: [
+        [
+          { role: 'ninja', x: -12, y: 0, z: 6 },
+          { role: 'ninja', x: 12, y: 0, z: 6 },
+          { role: 'shooter', x: -20, y: 0, z: -10 },
+          { role: 'shooter', x: 20, y: 0, z: -10 },
+          { role: 'drone', x: -14, y: 3.5, z: -6 },
+          { role: 'drone', x: 14, y: 3.5, z: -6 }
+        ],
+        [
+          { role: 'heavy', x: -10, y: 0, z: -22 },
+          { role: 'heavy', x: 10, y: 0, z: -22 },
+          { role: 'ninja', x: -24, y: 0, z: -14 },
+          { role: 'ninja', x: 24, y: 0, z: -14 },
+          { role: 'drone', x: 0, y: 4.0, z: -18 },
+          { role: 'shooter', x: 0, y: 3.6, z: 0 }
+        ],
+        [
+          { role: 'heavy', x: 0, y: 0, z: -38 },
+          { role: 'ninja', x: -14, y: 0, z: -28 },
+          { role: 'ninja', x: 14, y: 0, z: -28 },
+          { role: 'drone', x: -18, y: 4.2, z: -24 },
+          { role: 'drone', x: 18, y: 4.2, z: -24 },
+          { role: 'shooter', x: -26, y: 0, z: -20 },
+          { role: 'shooter', x: 26, y: 0, z: -20 }
+        ]
       ]
     },
     {
       index: 6, chapter: 2, code: '2.3', title: 'Господство высоты',
       type: 'clear',
-      objText: 'Зачистите снайперские вышки и разгромите ударный отряд',
+      objText: 'Заберите ЭМИ-пульс, снимите снайперов на башнях и разбейте 3 волны',
       lootPreview: 'Находки: ⚡ Модуль ЭМИ-пульса',
-      rewardBank: 160,
-      spawnPos: { x: 0, y: 0, z: 44 },
-      radioStart: [
-        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Сопротивление превышает расчётные показатели. Направляю штурмовую группу и снайперов на башни.' }
+      rewardBank: 185,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.5,
+          from: [0, 14, 16], to: [-24, 14, -20],
+          lookFrom: [34, 11, 26], lookTo: [-34, 11, -30],
+          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57',
+          text: 'Обе снайперские башни наведены на цель. Штурмовые дивизионы выдвинуты на перехват.'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Полигон зачищен! Спускаемся в индустриальный блок — Реакторный цех.' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Впереди фиолетовая капсула с модулем ⚡ ЭМИ — он оглушает толпу роботов и сбивает энергощиты!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Полигон полностью зачищен! Спускаемся в раскалённый Реакторный цех.' },
       lootCrates: [
         { kind: 'emp', label: '⚡ Модуль ЭМИ-пульса', x: 0, y: 0, z: 18 }
       ],
-      enemies: [
-        { role: 'sniper', x: -34, y: 10.8, z: -30 },
-        { role: 'sniper', x: 34, y: 10.8, z: 26 },
-        { role: 'heavy', x: -12, y: 0, z: -12 },
-        { role: 'heavy', x: 12, y: 0, z: -12 },
-        { role: 'ninja', x: -20, y: 0, z: -24 },
-        { role: 'ninja', x: 20, y: 0, z: -24 },
-        { role: 'drone', x: 0, y: 3.5, z: -20 },
-        { role: 'shooter', x: 0, y: 3.6, z: 0 }
+      phases: [
+        [
+          { role: 'sniper', x: -35, y: 10.8, z: -30 },
+          { role: 'sniper', x: 33, y: 10.8, z: 26 },
+          { role: 'ninja', x: -14, y: 0, z: 4 },
+          { role: 'ninja', x: 14, y: 0, z: 4 },
+          { role: 'shooter', x: 0, y: 3.6, z: 0 },
+          { role: 'drone', x: -16, y: 3.8, z: -12 }
+        ],
+        [
+          { role: 'heavy', x: -12, y: 0, z: -22 },
+          { role: 'heavy', x: 12, y: 0, z: -22 },
+          { role: 'ninja', x: -24, y: 0, z: 10 },
+          { role: 'ninja', x: 24, y: 0, z: 10 },
+          { role: 'drone', x: -10, y: 4.0, z: -20 },
+          { role: 'drone', x: 10, y: 4.0, z: -20 }
+        ],
+        [
+          { role: 'boss', x: 0, y: 0, z: -38 },
+          { role: 'heavy', x: -16, y: 0, z: -26 },
+          { role: 'heavy', x: 16, y: 0, z: -26 },
+          { role: 'ninja', x: -10, y: 0, z: -12 },
+          { role: 'ninja', x: 10, y: 0, z: -12 }
+        ]
       ]
     },
 
-    // ГЛАВА 3
+    // ==================== ГЛАВА 3: РЕАКТОРНЫЙ ЦЕХ ====================
     {
       index: 7, chapter: 3, code: '3.1', title: 'Перегрев контура',
       type: 'terminals',
-      objText: 'Отключите 3 клапана охлаждения реактора',
+      objText: 'Отключите 3 клапана охлаждения вокруг вращающегося ядра реактора',
       lootPreview: 'Находки: 🪖 Шлем и 🦺 Торс «Кибер-Страж» (Сет 3)',
-      rewardBank: 180,
-      spawnPos: { x: 0, y: 0, z: 44 },
-      radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: '«Оракул» разгоняет реактор до взрыва! Отключи 3 клапана охлаждения по периметру энергоблока!' }
+      rewardBank: 205,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.8,
+          from: [-22, 9.5, 22], to: [22, 8.5, -18],
+          lookFrom: [0, 5.0, 0], lookTo: [0, 5.0, 0],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FF9100',
+          text: 'Реакторный цех на грани расплавления! Отключи 3 клапана охлаждения — западный, восточный и на северной эстакаде!'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Температура стабилизирована! Но в цех стягиваются воздушные дроны.' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FF9100', text: 'Осторожно, при каждом отключении клапана «Оракул» поднимает тревогу в цеху!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Охлаждение запущено! Но из вентиляционных шахт вылетает рой дронов.' },
       lootCrates: [
-        { kind: 'armor', setId: 3, slots: ['helmet', 'chest'], label: '🛡️ Броня «Кибер-Страж» (Шлем + Торс)', x: -20, y: 0, z: 20 }
+        { kind: 'armor', setId: 3, slots: ['helmet', 'chest'], label: '🛡️ Броня «Кибер-Страж» (Шлем + Торс)', x: -14, y: 0, z: 20 }
       ],
       terminals: [
-        { label: 'Клапан Запад', x: -32, y: 0, z: -6 },
-        { label: 'Клапан Восток', x: 32, y: 0, z: -6 },
-        { label: 'Клапан Ядра', x: 0, y: 3.6, z: -24 }
+        { label: 'Клапан Запад', x: -34, y: 0, z: -6 },
+        { label: 'Клапан Восток', x: 34, y: 0, z: -6 },
+        { label: 'Клапан Эстакады', x: 0, y: 3.6, z: -22 }
       ],
-      enemies: [
-        { role: 'heavy', x: -24, y: 0, z: -10 },
-        { role: 'heavy', x: 24, y: 0, z: -10 },
-        { role: 'shooter', x: -14, y: 0, z: -26 },
-        { role: 'shooter', x: 14, y: 0, z: -26 },
-        { role: 'drone', x: -10, y: 3.5, z: 0 },
-        { role: 'drone', x: 10, y: 3.5, z: 0 },
-        { role: 'ninja', x: 0, y: 0, z: -16 }
+      terminalAmbush: [
+        [
+          { role: 'heavy', x: -24, y: 0, z: -20 },
+          { role: 'ninja', x: -16, y: 0, z: 4 },
+          { role: 'drone', x: -20, y: 4.0, z: -12 },
+          { role: 'shooter', x: -32, y: 0, z: 10 }
+        ],
+        [
+          { role: 'heavy', x: 24, y: 0, z: -20 },
+          { role: 'ninja', x: 16, y: 0, z: 4 },
+          { role: 'drone', x: 20, y: 4.0, z: -12 },
+          { role: 'shooter', x: 32, y: 0, z: 10 }
+        ],
+        [
+          { role: 'laser', x: -12, y: 0, z: -36 },
+          { role: 'laser', x: 12, y: 0, z: -36 },
+          { role: 'heavy', x: 0, y: 0, z: -36 },
+          { role: 'drone', x: -14, y: 5.0, z: -22 },
+          { role: 'drone', x: 14, y: 5.0, z: -22 }
+        ]
+      ],
+      phases: [
+        [
+          { role: 'heavy', x: -24, y: 0, z: -14 },
+          { role: 'heavy', x: 24, y: 0, z: -14 },
+          { role: 'shooter', x: -14, y: 0, z: -32 },
+          { role: 'shooter', x: 14, y: 0, z: -32 },
+          { role: 'drone', x: -12, y: 3.8, z: 8 },
+          { role: 'drone', x: 12, y: 3.8, z: 8 },
+          { role: 'ninja', x: 0, y: 0, z: 16 }
+        ]
       ]
     },
     {
       index: 8, chapter: 3, code: '3.2', title: 'Рой в цеху',
       type: 'clear',
-      objText: 'Уничтожьте воздушный рой и тяжёлую охрану цеха',
+      objText: 'Заберите Снайперку и уничтожьте 3 волны дронов и лазерных роботов',
       lootPreview: 'Находки: 🎯 Снайперка, 👖 Штаны и 🥾 Ботинки «Кибер-Страж»',
-      rewardBank: 200,
-      spawnPos: { x: 0, y: 0, z: 44 },
+      rewardBank: 225,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.5,
+          from: [0, 7.0, 28], to: [0, 6.2, -14],
+          lookFrom: [0, 4.5, -22], lookTo: [0, 4.2, -22],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
+          text: 'Поднимись по пандусу на северную эстакаду — там оставлена Снайперская винтовка. Отстреливай воздушный рой и лазер-ботов!'
+        }
+      ],
       radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'На верхнем мостике лежит снайперская винтовка — сними ей дронов и тяжёлых роботов с дистанции!' }
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'На эстакаде в глубине цеха лежит Снайперка, а справа у турбин — остальная часть брони «Кибер-Страж»!' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Рой уничтожен. Впереди главный зал реактора — там ждёт босс со щитом!' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Небо чисто! Впереди главный страж реактора с энергощитом.' },
       lootCrates: [
-        { kind: 'weapon', weaponId: 'sniper', label: '🎯 Снайперская винтовка', x: 0, y: 3.6, z: 14 },
-        { kind: 'armor', setId: 3, slots: ['legs', 'boots'], label: '🛡️ Броня «Кибер-Страж» (Штаны + Ботинки)', x: 22, y: 0, z: -14 }
+        { kind: 'weapon', weaponId: 'sniper', label: '🎯 Снайперская винтовка', x: 0, y: 3.6, z: -22 },
+        { kind: 'armor', setId: 3, slots: ['legs', 'boots'], label: '🛡️ Броня «Кибер-Страж» (Штаны + Ботинки)', x: 16, y: 0, z: 18 }
       ],
-      enemies: [
-        { role: 'drone', x: -16, y: 3.5, z: 4 },
-        { role: 'drone', x: 16, y: 3.5, z: 4 },
-        { role: 'drone', x: -20, y: 4.0, z: -20 },
-        { role: 'drone', x: 20, y: 4.0, z: -20 },
-        { role: 'heavy', x: -12, y: 0, z: -18 },
-        { role: 'heavy', x: 12, y: 0, z: -18 },
-        { role: 'laser', x: 0, y: 0, z: -30 }
+      phases: [
+        [
+          { role: 'drone', x: -16, y: 3.8, z: 6 },
+          { role: 'drone', x: 16, y: 3.8, z: 6 },
+          { role: 'drone', x: -20, y: 4.5, z: -18 },
+          { role: 'drone', x: 20, y: 4.5, z: -18 },
+          { role: 'shooter', x: -14, y: 0, z: -14 },
+          { role: 'shooter', x: 14, y: 0, z: -14 }
+        ],
+        [
+          { role: 'laser', x: -14, y: 0, z: -34 },
+          { role: 'laser', x: 14, y: 0, z: -34 },
+          { role: 'heavy', x: -20, y: 0, z: 4 },
+          { role: 'heavy', x: 20, y: 0, z: 4 },
+          { role: 'drone', x: 0, y: 5.0, z: -12 },
+          { role: 'ninja', x: -10, y: 0, z: 18 },
+          { role: 'ninja', x: 10, y: 0, z: 18 }
+        ],
+        [
+          { role: 'boss_drone', x: 0, y: 6.4, z: -26 },
+          { role: 'laser', x: -22, y: 0, z: -16 },
+          { role: 'laser', x: 22, y: 0, z: -16 },
+          { role: 'drone', x: -14, y: 4.2, z: 0 },
+          { role: 'drone', x: 14, y: 4.2, z: 0 }
+        ]
       ]
     },
     {
       index: 9, chapter: 3, code: '3.3', title: 'Страж Реактора',
       type: 'clear',
-      objText: 'Победите Стража Реактора (используйте ⚡ ЭМИ против щита!)',
+      objText: 'Заберите Плазмаган, пробейте охрану и уничтожьте Стража со щитом',
       lootPreview: 'Находки: ⚡ Плазмаган',
-      rewardBank: 240,
-      spawnPos: { x: 0, y: 0, z: 44 },
+      rewardBank: 260,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.6,
+          from: [-14, 3.6, 22], to: [14, 3.2, -10],
+          lookFrom: [0, 2.0, -14], lookTo: [0, 2.2, -16],
+          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57',
+          text: 'Доступ в Серверный архив заблокирован. Страж Реактора переведён на максимальную мощность энергощита!'
+        }
+      ],
       radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Внимание! Страж Реактора закрыт энергощитом. Бей его ⚡ ЭМИ-пульсом или ломай щит плотным огнём!' }
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Слева в капсуле лежит ⚡ Плазмаган! Используй его и ⚡ ЭМИ-пульс против щита Стража!' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Страж повержен! Путь в подземный Серверный архив открыт.' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Страж Реактора пал! Шлюз в подземный Серверный архив открыт.' },
       lootCrates: [
-        { kind: 'weapon', weaponId: 'plasma', label: '⚡ Плазмаган', x: -16, y: 0, z: 22 }
+        { kind: 'weapon', weaponId: 'plasma', label: '⚡ Плазмаган', x: -14, y: 0, z: 22 }
       ],
-      enemies: [
-        { role: 'boss_melee', x: 0, y: 0, z: -18 },
-        { role: 'shooter', x: -20, y: 0, z: -14 },
-        { role: 'shooter', x: 20, y: 0, z: -14 },
-        { role: 'drone', x: -14, y: 3.6, z: -26 },
-        { role: 'drone', x: 14, y: 3.6, z: -26 }
+      phases: [
+        [
+          { role: 'heavy', x: -16, y: 0, z: 10 },
+          { role: 'heavy', x: 16, y: 0, z: 10 },
+          { role: 'ninja', x: -12, y: 0, z: -12 },
+          { role: 'ninja', x: 12, y: 0, z: -12 },
+          { role: 'laser', x: 0, y: 0, z: -32 },
+          { role: 'drone', x: -14, y: 3.8, z: -14 },
+          { role: 'drone', x: 14, y: 3.8, z: -14 }
+        ],
+        [
+          { role: 'boss_melee', x: 0, y: 0, z: -14 },
+          { role: 'shooter', x: -24, y: 0, z: -16 },
+          { role: 'shooter', x: 24, y: 0, z: -16 },
+          { role: 'drone', x: -14, y: 4.0, z: -28 },
+          { role: 'drone', x: 14, y: 4.0, z: -28 },
+          { role: 'ninja', x: 0, y: 0, z: -34 }
+        ]
       ]
     },
 
-    // ГЛАВА 4 (В середине главы — миссия 4.2 — супер-сет брони 5 или 6 на рандом!)
+    // ==================== ГЛАВА 4: СЕРВЕРНЫЙ АРХИВ ====================
     {
       index: 10, chapter: 4, code: '4.1', title: 'Серверный лабиринт',
       type: 'clear',
-      objText: 'Зачистите коридоры дата-центра от лазерных роботов',
+      objText: 'Зачистите 3 волны охраны в тёмном лабиринте мейнфреймов',
       lootPreview: 'Находки: 🪖 Шлем и 🦺 Торс «Титан» (Сет 4)',
-      rewardBank: 260,
-      spawnPos: { x: 0, y: 0, z: 44 },
+      rewardBank: 280,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.6,
+          from: [0, 3.8, 36], to: [0, 3.2, 6],
+          lookFrom: [0, 2.2, -16], lookTo: [0, 2.2, -26],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#18FFFF',
+          text: 'Мы в закрытом Серверном архиве. Здесь темно и тесно — прячься за стойками серверов, когда лазерные боты заряжают луч!'
+        }
+      ],
       radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Мы в Серверном архиве. Узкие ряды мейнфреймов — отличное укрытие от лазерных лучей. Будь осторожен!' }
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#18FFFF', text: 'Справа у входа — броня «Титан». Пробей 3 рубежа охраны дата-центра!' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Коридоры чисты. В центральном хранилище сканер засёк экспериментальную броню высшего класса!' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FFD740', text: 'Отлично! Впереди Золотое хранилище — там заперт легендарный супер-сет брони!' },
       lootCrates: [
-        { kind: 'armor', setId: 4, slots: ['helmet', 'chest'], label: '🛡️ Броня «Титан» (Шлем + Торс)', x: 16, y: 0, z: 18 }
+        { kind: 'armor', setId: 4, slots: ['helmet', 'chest'], label: '🛡️ Броня «Титан» (Шлем + Торс)', x: 14, y: 0, z: 26 }
       ],
-      enemies: [
-        { role: 'laser', x: -16, y: 0, z: -6 },
-        { role: 'laser', x: 16, y: 0, z: -6 },
-        { role: 'ninja', x: -10, y: 0, z: 6 },
-        { role: 'ninja', x: 10, y: 0, z: 6 },
-        { role: 'heavy', x: 0, y: 0, z: -22 },
-        { role: 'shooter', x: -22, y: 0, z: -26 },
-        { role: 'shooter', x: 22, y: 0, z: -26 }
+      phases: [
+        [
+          { role: 'laser', x: -14, y: 0, z: -3 },
+          { role: 'laser', x: 14, y: 0, z: -3 },
+          { role: 'ninja', x: -8, y: 0, z: 11 },
+          { role: 'ninja', x: 8, y: 0, z: 11 },
+          { role: 'shooter', x: 0, y: 0, z: -3 }
+        ],
+        [
+          { role: 'heavy', x: -14, y: 0, z: -17 },
+          { role: 'heavy', x: 14, y: 0, z: -17 },
+          { role: 'laser', x: 0, y: 0, z: -32 },
+          { role: 'ninja', x: -24, y: 0, z: -17 },
+          { role: 'ninja', x: 24, y: 0, z: -17 },
+          { role: 'drone', x: 0, y: 3.6, z: -3 }
+        ],
+        [
+          { role: 'laser', x: -16, y: 0, z: -32 },
+          { role: 'laser', x: 16, y: 0, z: -32 },
+          { role: 'heavy', x: 0, y: 0, z: -32 },
+          { role: 'ninja', x: -12, y: 0, z: -17 },
+          { role: 'ninja', x: 12, y: 0, z: -17 },
+          { role: 'shooter', x: -26, y: 0, z: -3 },
+          { role: 'shooter', x: 26, y: 0, z: -3 }
+        ]
       ]
     },
     {
       index: 11, chapter: 4, code: '4.2', title: 'Секретное хранилище',
       type: 'hold',
-      holdDuration: 30,
-      objText: 'Заберите СУПЕР-СЕТ БРОНИ из капсулы и удерживайте мейнфрейм 30с',
+      holdDuration: 45,
+      objText: 'Заберите СУПЕР-СЕТ БРОНИ из Золотого хранилища и держите точку 45с',
       lootPreview: 'Находки: 🌟 СУПЕР-СЕТ БРОНИ (случайно: 🔥 Инферно ИЛИ ☠️ Токсин 4/4!)',
-      rewardBank: 300,
-      spawnPos: { x: 0, y: 0, z: 44 },
+      rewardBank: 330,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.8,
+          from: [-10, 3.6, 24], to: [8, 2.6, 18],
+          lookFrom: [0, 1.4, 11], lookTo: [0, 1.4, 11],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FFD740',
+          text: 'Вот оно — Золотое хранилище! Внутри запечатан один из двух легендарных супер-сетов: «Инферно» или «Токсин»!'
+        },
+        {
+          dur: 3.2,
+          from: [0, 4.2, 6], to: [0, 3.6, -12],
+          lookFrom: [0, 0.8, -32], lookTo: [0, 0.8, -32],
+          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57',
+          text: 'Взлом прототипа! Активирую бесконечный протокол подавления. Уничтожить нарушителя!'
+        }
+      ],
       radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FFD740', text: 'Прямо в центре архива стоит золотая капсула с прототипом супер-брони! Забирай её и удерживай точку скачивания ключей 30 секунд!' }
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FFD740', text: 'Хватай золотую капсулу с супер-бронёй в центре и удерживай зону скачивания 45 секунд!' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Ключи доступа скачаны, а новая броня сидит идеально! Зачищаем выход из архива.' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Ключи доступа скачаны, а новая броня показала себя в деле! Зачищаем выход из архива.' },
       lootCrates: [
-        { kind: 'super_armor_random', label: '🌟 СЕКРЕТНЫЙ СУПЕР-СЕТ БРОНИ (4/4)', x: 0, y: 0, z: 14 }
+        { kind: 'super_armor_random', label: '🌟 СЕКРЕТНЫЙ СУПЕР-СЕТ БРОНИ (4/4)', x: 0, y: 0, z: 11 }
       ],
-      holdZone: { x: 0, z: -10, radius: 9.5 },
-      enemies: [
-        { role: 'laser', x: -24, y: 0, z: -10 },
-        { role: 'laser', x: 24, y: 0, z: -10 },
-        { role: 'ninja', x: -14, y: 0, z: -28 },
-        { role: 'ninja', x: 14, y: 0, z: -28 },
-        { role: 'heavy', x: 0, y: 0, z: -32 },
-        { role: 'drone', x: -18, y: 3.5, z: 4 },
-        { role: 'drone', x: 18, y: 3.5, z: 4 },
-        { role: 'shooter', x: -26, y: 0, z: 12 },
-        { role: 'shooter', x: 26, y: 0, z: 12 }
+      holdZone: { x: 0, z: -32, radius: 10.0 },
+      holdReinforcements: [
+        [
+          { role: 'ninja', x: -16, y: 0, z: -17 },
+          { role: 'ninja', x: 16, y: 0, z: -17 },
+          { role: 'laser', x: -24, y: 0, z: -32 },
+          { role: 'shooter', x: 24, y: 0, z: -32 }
+        ],
+        [
+          { role: 'heavy', x: -14, y: 0, z: -42 },
+          { role: 'heavy', x: 14, y: 0, z: -42 },
+          { role: 'drone', x: -12, y: 3.6, z: -26 },
+          { role: 'drone', x: 12, y: 3.6, z: -26 }
+        ],
+        [
+          { role: 'laser', x: -18, y: 0, z: -42 },
+          { role: 'laser', x: 18, y: 0, z: -42 },
+          { role: 'ninja', x: 0, y: 0, z: -17 },
+          { role: 'heavy', x: 0, y: 0, z: -46 }
+        ]
+      ],
+      phases: [
+        [
+          { role: 'laser', x: -24, y: 0, z: -32 },
+          { role: 'laser', x: 24, y: 0, z: -32 },
+          { role: 'ninja', x: -14, y: 0, z: -17 },
+          { role: 'ninja', x: 14, y: 0, z: -17 },
+          { role: 'heavy', x: 0, y: 0, z: -42 },
+          { role: 'drone', x: -16, y: 3.6, z: -3 },
+          { role: 'drone', x: 16, y: 3.6, z: -3 }
+        ]
       ]
     },
     {
       index: 12, chapter: 4, code: '4.3', title: 'Зачистка архива',
       type: 'clear',
-      objText: 'Заберите лазерную пушку и уничтожьте элитную охрану архива',
+      objText: 'Заберите Лазерную пушку и разбейте 3 волны элиты с боссом архива',
       lootPreview: 'Находки: 🔴 Лазерная пушка',
-      rewardBank: 330,
-      spawnPos: { x: 0, y: 0, z: 44 },
+      rewardBank: 350,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.4,
+          from: [-14, 3.0, 32], to: [-8, 2.2, 22],
+          lookFrom: [-14, 1.0, 26], lookTo: [0, 1.6, -32],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FF1744',
+          text: 'Слева в арсенальном контейнере лежит 🔴 Лазерная пушка! Забирай её и прорывайся к лифту в Цитадель Оракула!'
+        }
+      ],
       radioStart: [
         { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Ключи ядра похищены. Блокирую все выходы из архива. Уничтожить нарушителя!' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Архив зачищен! Лифт в Цитадель «Ядро Оракула» готов к подъёму.' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Архив зачищен! Лифт поднимает нас прямо в Цитадель «Ядро Оракула»!' },
       lootCrates: [
-        { kind: 'weapon', weaponId: 'laser', label: '🔴 Лазерная пушка', x: -14, y: 0, z: 22 }
+        { kind: 'weapon', weaponId: 'laser', label: '🔴 Лазерная пушка', x: -14, y: 0, z: 26 }
       ],
-      enemies: [
-        { role: 'boss', x: 0, y: 0, z: -24 },
-        { role: 'laser', x: -20, y: 0, z: -16 },
-        { role: 'laser', x: 20, y: 0, z: -16 },
-        { role: 'ninja', x: -12, y: 0, z: -4 },
-        { role: 'ninja', x: 12, y: 0, z: -4 },
-        { role: 'heavy', x: 0, y: 0, z: -10 }
+      phases: [
+        [
+          { role: 'laser', x: -16, y: 0, z: -3 },
+          { role: 'laser', x: 16, y: 0, z: -3 },
+          { role: 'ninja', x: -10, y: 0, z: 11 },
+          { role: 'ninja', x: 10, y: 0, z: 11 },
+          { role: 'heavy', x: 0, y: 0, z: -17 },
+          { role: 'drone', x: 0, y: 3.8, z: -3 }
+        ],
+        [
+          { role: 'boss', x: 0, y: 0, z: -32 },
+          { role: 'laser', x: -22, y: 0, z: -32 },
+          { role: 'laser', x: 22, y: 0, z: -32 },
+          { role: 'heavy', x: -12, y: 0, z: -17 },
+          { role: 'heavy', x: 12, y: 0, z: -17 },
+          { role: 'ninja', x: 0, y: 0, z: -3 }
+        ]
       ]
     },
 
-    // ГЛАВА 5 (ФИНАЛ)
+    // ==================== ГЛАВА 5: ЦИТАДЕЛЬ «ЯДРО ОРАКУЛА» ====================
     {
       index: 13, chapter: 5, code: '5.1', title: 'Внешний бастион',
       type: 'clear',
-      objText: 'Прорвите оборону внешнего бастиона Цитадели',
-      lootPreview: 'Находки: Полный боекомплект',
-      rewardBank: 360,
-      spawnPos: { x: 0, y: 0, z: 44 },
-      radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Это Цитадель «Ядро Оракула». Здесь собраны лучшие боевые машины корпорации. Прорывайся к центру!' }
+      objText: 'Прорвите 3 волны элитной обороны внешнего бастиона Цитадели',
+      lootPreview: 'Экипировка: Полный арсенал + Супер-броня',
+      rewardBank: 380,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.8,
+          from: [0, 14, 34], to: [0, 11, -6],
+          lookFrom: [0, 7, -40], lookTo: [0, 7, -40],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#E040FB',
+          text: 'Добро пожаловать в Цитадель «Ядро Оракула». Впереди — гигантский квантовый обелиск. Пробей внешний бастион!'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Внешний периметр пал! Впереди генераторы щита главного сервера.' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#E040FB', text: 'На обеих башнях снайперы, внизу лазерные и тяжёлые машины. Покажи им всю мощь арсенала!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Внешний бастион пал! Теперь нужно отключить 3 генератора щита самого Оракула.' },
       lootCrates: [],
-      enemies: [
-        { role: 'laser', x: -22, y: 0, z: -8 },
-        { role: 'laser', x: 22, y: 0, z: -8 },
-        { role: 'heavy', x: -12, y: 0, z: -18 },
-        { role: 'heavy', x: 12, y: 0, z: -18 },
-        { role: 'ninja', x: -18, y: 0, z: 6 },
-        { role: 'ninja', x: 18, y: 0, z: 6 },
-        { role: 'sniper', x: -31, y: 10.8, z: -26 },
-        { role: 'sniper', x: 29, y: 10.8, z: -26 },
-        { role: 'drone', x: 0, y: 4.0, z: -12 }
+      phases: [
+        [
+          { role: 'sniper', x: -31, y: 10.8, z: -26 },
+          { role: 'sniper', x: 29, y: 10.8, z: -26 },
+          { role: 'laser', x: -20, y: 0, z: -4 },
+          { role: 'laser', x: 20, y: 0, z: -4 },
+          { role: 'ninja', x: -12, y: 0, z: 12 },
+          { role: 'ninja', x: 12, y: 0, z: 12 },
+          { role: 'drone', x: 0, y: 4.2, z: -6 }
+        ],
+        [
+          { role: 'heavy', x: -12, y: 0, z: -22 },
+          { role: 'heavy', x: 12, y: 0, z: -22 },
+          { role: 'laser', x: -24, y: 0, z: -14 },
+          { role: 'laser', x: 24, y: 0, z: -14 },
+          { role: 'drone', x: -14, y: 4.5, z: -14 },
+          { role: 'drone', x: 14, y: 4.5, z: -14 },
+          { role: 'ninja', x: 0, y: 0, z: 0 }
+        ],
+        [
+          { role: 'boss_melee', x: 0, y: 0, z: -24 },
+          { role: 'laser', x: -18, y: 0, z: -30 },
+          { role: 'laser', x: 18, y: 0, z: -30 },
+          { role: 'shooter', x: -24, y: 0, z: 6 },
+          { role: 'shooter', x: 24, y: 0, z: 6 }
+        ]
       ]
     },
     {
       index: 14, chapter: 5, code: '5.2', title: 'Командный контур',
       type: 'terminals',
-      objText: 'Отключите 3 энергогенератора щита «Оракула»',
-      lootPreview: 'Находки: Доступ к главному серверу',
-      rewardBank: 400,
-      spawnPos: { x: 0, y: 0, z: 44 },
-      radioStart: [
-        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Ты не остановишь эволюцию машин. Защитные турели и штурмовые единицы активированы.' }
+      objText: 'Отключите 3 энергогенератора щита «Оракула» под шквальным огнём',
+      lootPreview: 'Находки: Снятие защиты главного Ядра',
+      rewardBank: 430,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.5,
+          from: [-28, 7.5, 14], to: [28, 7.5, 14],
+          lookFrom: [0, 3.6, -24], lookTo: [0, 3.6, -24],
+          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57',
+          text: 'Ты не остановишь эволюцию машин. Три генератора щита питают Ядро — подойдёшь к ним, и я сотру тебя в пыль!'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Щит ядра снят! Остался последний рывок — уничтожь Дрона-матку и Стража Ядра!' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Отключи 3 генератора (запад, восток и центральный командный мостик), отбивая контратаки!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E676', text: 'Щит Ядра рухнул! Впереди финал — Протокол: Затмение!' },
       lootCrates: [],
       terminals: [
-        { label: 'Генератор Альфа', x: -30, y: 0, z: 4 },
-        { label: 'Генератор Бета', x:  30, y: 0, z: 4 },
-        { label: 'Генератор Омега', x:  0, y: 3.6, z: -26 }
+        { label: 'Генератор Альфа', x: -32, y: 0, z: 6 },
+        { label: 'Генератор Бета', x:  32, y: 0, z: 6 },
+        { label: 'Генератор Омега', x:  0, y: 3.6, z: -24 }
       ],
-      enemies: [
-        { role: 'laser', x: -24, y: 0, z: -14 },
-        { role: 'laser', x: 24, y: 0, z: -14 },
-        { role: 'heavy', x: 0, y: 3.6, z: -20 },
-        { role: 'ninja', x: -14, y: 0, z: -6 },
-        { role: 'ninja', x: 14, y: 0, z: -6 },
-        { role: 'drone', x: -16, y: 4.0, z: -24 },
-        { role: 'drone', x: 16, y: 4.0, z: -24 },
-        { role: 'shooter', x: -28, y: 0, z: -28 },
-        { role: 'shooter', x: 28, y: 0, z: -28 }
+      terminalAmbush: [
+        [
+          { role: 'laser', x: -22, y: 0, z: -10 },
+          { role: 'ninja', x: -16, y: 0, z: 12 },
+          { role: 'heavy', x: -24, y: 0, z: 22 },
+          { role: 'drone', x: -14, y: 4.5, z: 4 }
+        ],
+        [
+          { role: 'laser', x: 22, y: 0, z: -10 },
+          { role: 'ninja', x: 16, y: 0, z: 12 },
+          { role: 'heavy', x: 24, y: 0, z: 22 },
+          { role: 'drone', x: 14, y: 4.5, z: 4 }
+        ],
+        [
+          { role: 'boss', x: 0, y: 0, z: -32 },
+          { role: 'laser', x: -20, y: 0, z: -18 },
+          { role: 'laser', x: 20, y: 0, z: -18 },
+          { role: 'drone', x: -12, y: 5.0, z: -24 },
+          { role: 'drone', x: 12, y: 5.0, z: -24 }
+        ]
+      ],
+      phases: [
+        [
+          { role: 'laser', x: -24, y: 0, z: -12 },
+          { role: 'laser', x: 24, y: 0, z: -12 },
+          { role: 'heavy', x: 0, y: 3.6, z: -22 },
+          { role: 'ninja', x: -14, y: 0, z: -4 },
+          { role: 'ninja', x: 14, y: 0, z: -4 },
+          { role: 'drone', x: -16, y: 4.2, z: -20 },
+          { role: 'drone', x: 16, y: 4.2, z: -20 }
+        ]
       ]
     },
     {
       index: 15, chapter: 5, code: '5.3', title: 'Протокол: Затмение (Финал)',
       type: 'clear',
-      objText: 'ФИНАЛ: Уничтожьте Дрона-матку и Стража Ядра «Оракула»!',
-      lootPreview: 'Финальная награда: +600 🏦 и завершение кампании',
-      rewardBank: 600,
-      spawnPos: { x: 0, y: 0, z: 44 },
-      radioStart: [
-        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'КРИТИЧЕСКАЯ УГРОЗА ЯДРУ. ЗАПУСК ВСЕХ БОЕВЫХ ПРОТОКОЛОВ!' },
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Вот он, центр управления! Вали Дрона-матку в небе и Стража на земле — и мы победили!' }
+      objText: 'ФИНАЛ: Прорвите охрану Ядра и уничтожьте всех 3 Боссов Оракула!',
+      lootPreview: 'Финальная награда: +750 🏦 и завершение кампании',
+      rewardBank: 750,
+      spawnPos: { x: 0, y: 0, z: 46 },
+      introCutscene: [
+        {
+          dur: 3.8,
+          from: [-22, 12, 12], to: [22, 10, -14],
+          lookFrom: [0, 6.5, -36], lookTo: [0, 6.5, -36],
+          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF1744',
+          text: 'КРИТИЧЕСКАЯ УГРОЗА ГЛАВНОМУ СЕРВЕРУ. ЗАПУСКАЮ ВСЕ БОЕВЫЕ ПРОТОКОЛЫ И ТРОЙНОЙ БОСС-КОНВОЙ!'
+        },
+        {
+          dur: 3.4,
+          from: [0, 5.5, 22], to: [0, 3.0, 36],
+          lookFrom: [0, 4.0, -20], lookTo: [0, 4.0, -24],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
+          text: 'Это последний бой! Сначала сломай передовой заслон, затем в небе и на земле выйдет сам конвой Ядра. Удачи, боец!'
+        }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E676', text: '«Оракул» отключён! Комплекс снова под контролем. Ты прошёл всю сюжетную кампанию!' },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Финальный штурм! Разбей авангард и уничтожь главных стражей Оракула!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E676', text: '«Оракул» отключён! Квантовые кольца погасли — комплекс освобождён. Поздравляю с победой в кампании!' },
       lootCrates: [],
-      enemies: [
-        { role: 'boss_drone', x: 0, y: 6.4, z: -18 },
-        { role: 'boss_melee', x: -12, y: 0, z: -22 },
-        { role: 'boss', x: 12, y: 0, z: -22 },
-        { role: 'laser', x: -24, y: 0, z: -10 },
-        { role: 'laser', x: 24, y: 0, z: -10 },
-        { role: 'ninja', x: -10, y: 0, z: -4 },
-        { role: 'ninja', x: 10, y: 0, z: -4 }
+      phases: [
+        [
+          { role: 'laser', x: -22, y: 0, z: -8 },
+          { role: 'laser', x: 22, y: 0, z: -8 },
+          { role: 'heavy', x: -12, y: 0, z: -18 },
+          { role: 'heavy', x: 12, y: 0, z: -18 },
+          { role: 'ninja', x: -10, y: 0, z: 6 },
+          { role: 'ninja', x: 10, y: 0, z: 6 },
+          { role: 'drone', x: -16, y: 4.5, z: -16 },
+          { role: 'drone', x: 16, y: 4.5, z: -16 }
+        ],
+        [
+          { role: 'boss_drone', x: 0, y: 6.4, z: -18 },
+          { role: 'boss_melee', x: -14, y: 0, z: -26 },
+          { role: 'boss', x: 14, y: 0, z: -26 },
+          { role: 'laser', x: -24, y: 0, z: -8 },
+          { role: 'laser', x: 24, y: 0, z: -8 },
+          { role: 'ninja', x: -8, y: 0, z: -6 },
+          { role: 'ninja', x: 8, y: 0, z: -6 }
+        ]
       ]
     }
   ];
 
-  // ===================== ПОСТРОЕНИЕ 5 УНИКАЛЬНЫХ 3D-КАРТ ДЛЯ ГЛАВ 1–5 =====================
+  // ===================== ПОСТРОЕНИЕ 5 СТИЛИЗОВАННЫХ 3D-КАРТ ДЛЯ ГЛАВ 1–5 =====================
   function buildStoryChapterMap(chapterId) {
     if (activeMapId === chapterId && worldMeshes.length > 0) return;
     clearAllWorldGeometry();
@@ -6099,44 +6647,54 @@ function initGame() {
     TOWERS = [];
     baseGateBarrier = null;
     baseLight.visible = false;
+    underLightMain.visible = false;
+    underLightN.visible = false;
+    underLightS.visible = false;
 
     const themes = {
       1: {
-        bg: 0x0b1624, fog: 0x0b1624, hemiSky: 0xb3e5fc, hemiGnd: 0x102030,
-        floorBg: '#122234', floorLine: 'rgba(0,229,255,0.28)',
-        wallCol: 0x1e334a, blockCol: 0x2b4563, neonA: 0x00e5ff, neonB: 0x80d8ff
+        bg: 0x03070d, fog: 0x03070d, fogNear: 12, fogFar: 58,
+        hemiSky: 0x4fc3f7, hemiGnd: 0x07101a, hemiInt: 0.34, dirInt: 0.24,
+        floorBg: '#0b1420', floorLine: 'rgba(0,229,255,0.22)',
+        wallCol: 0x162436, blockCol: 0x20344c, neonA: 0x00e5ff, neonB: 0xff3d57
       },
       2: {
-        bg: 0x0a1122, fog: 0x0a1122, hemiSky: 0x90caf9, hemiGnd: 0x162238,
-        floorBg: '#131d33', floorLine: 'rgba(0,230,118,0.24)',
-        wallCol: 0x1a2640, blockCol: 0x2a3b5c, neonA: 0x00e676, neonB: 0x00e5ff
+        bg: 0x070d1c, fog: 0x070d1c, fogNear: 32, fogFar: 118,
+        hemiSky: 0x80d8ff, hemiGnd: 0x101c30, hemiInt: 0.72, dirInt: 0.68,
+        floorBg: '#101a2e', floorLine: 'rgba(0,230,118,0.24)',
+        wallCol: 0x1a2742, blockCol: 0x273a5e, neonA: 0x00e676, neonB: 0x00e5ff
       },
       3: {
-        bg: 0x1c0f08, fog: 0x1c0f08, hemiSky: 0xffcc80, hemiGnd: 0x26140c,
-        floorBg: '#24140d', floorLine: 'rgba(255,145,0,0.28)',
-        wallCol: 0x331d14, blockCol: 0x4a2a1c, neonA: 0xff9100, neonB: 0xff3d00
+        bg: 0x160904, fog: 0x160904, fogNear: 20, fogFar: 92,
+        hemiSky: 0xffab40, hemiGnd: 0x240f06, hemiInt: 0.56, dirInt: 0.45,
+        floorBg: '#1d100a', floorLine: 'rgba(255,145,0,0.28)',
+        wallCol: 0x2e1910, blockCol: 0x452417, neonA: 0xff9100, neonB: 0xff3d00
       },
       4: {
-        bg: 0x071514, fog: 0x071514, hemiSky: 0x80cbc4, hemiGnd: 0x0d1f1d,
-        floorBg: '#0d1f1e', floorLine: 'rgba(24,255,255,0.26)',
-        wallCol: 0x132b2a, blockCol: 0x1e3f3d, neonA: 0x18ffff, neonB: 0x76ff03
+        bg: 0x030d0d, fog: 0x030d0d, fogNear: 14, fogFar: 64,
+        hemiSky: 0x64ffda, hemiGnd: 0x061414, hemiInt: 0.36, dirInt: 0.26,
+        floorBg: '#081717', floorLine: 'rgba(24,255,255,0.24)',
+        wallCol: 0x0e2224, blockCol: 0x153336, neonA: 0x18ffff, neonB: 0x76ff03
       },
       5: {
-        bg: 0x16081c, fog: 0x16081c, hemiSky: 0xea80fc, hemiGnd: 0x1e0c26,
-        floorBg: '#1d0d26', floorLine: 'rgba(224,64,251,0.28)',
-        wallCol: 0x291236, blockCol: 0x3d1b4f, neonA: 0xe040fb, neonB: 0xff1744
+        bg: 0x110418, fog: 0x110418, fogNear: 24, fogFar: 105,
+        hemiSky: 0xea80fc, hemiGnd: 0x1a0724, hemiInt: 0.62, dirInt: 0.55,
+        floorBg: '#180921', floorLine: 'rgba(224,64,251,0.28)',
+        wallCol: 0x260f33, blockCol: 0x3b1850, neonA: 0xe040fb, neonB: 0xff1744
       }
     };
 
     const th = themes[chapterId] || themes[1];
     scene.background = new THREE.Color(th.bg);
-    scene.fog = new THREE.Fog(th.fog, 36, 122);
+    scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
     hemi.color.setHex(th.hemiSky);
     hemi.groundColor.setHex(th.hemiGnd);
+    hemi.intensity = th.hemiInt;
+    dirLight.intensity = th.dirInt;
 
     const chFloorMat = new THREE.MeshStandardMaterial({ map: makeGridTex(th.floorBg, th.floorLine, 24, 24), roughness: 0.8 });
-    const chWallMat  = new THREE.MeshStandardMaterial({ color: th.wallCol, roughness: 0.78, metalness: 0.25 });
-    const chBlockMat = new THREE.MeshStandardMaterial({ color: th.blockCol, roughness: 0.65, metalness: 0.35 });
+    const chWallMat  = new THREE.MeshStandardMaterial({ color: th.wallCol, roughness: 0.78, metalness: 0.28 });
+    const chBlockMat = new THREE.MeshStandardMaterial({ color: th.blockCol, roughness: 0.62, metalness: 0.38 });
     const chNeonA    = new THREE.MeshBasicMaterial({ color: th.neonA });
     const chNeonB    = new THREE.MeshBasicMaterial({ color: th.neonB });
 
@@ -6152,82 +6710,183 @@ function initGame() {
     addDecoBox( 59.4, 8.3, 0, 0.22, 0.22, 119, chNeonA);
 
     if (chapterId === 1) {
-      // ГЛАВА 1: Карантинная лаборатория (шлюзовые перегородки, крио-колонны, боковые отсеки)
-      addSolidBox(-36, -6, 0, 4.2, 32, 33, chWallMat);
-      addSolidBox(  6, 36, 0, 4.2, 32, 33, chWallMat);
-      addDecoBox(-21, 4.1, 32.5, 30, 0.16, 1.1, chNeonA);
-      addDecoBox( 21, 4.1, 32.5, 30, 0.16, 1.1, chNeonA);
+      // ===== ГЛАВА 1: ТЁМНАЯ ЗАКРЫТАЯ КАРАНТИННАЯ ЛАБОРАТОРИЯ (С ПОТОЛКОМ, КРИОКАМЕРОЙ И АВАРИЙНЫМ СВЕТОМ) =====
+      // Тёмный потолок всего подземного комплекса (y = 6.2) и потолочные стальные балки
+      const ceilMat = new THREE.MeshStandardMaterial({ color: 0x0b121c, roughness: 0.9, metalness: 0.4 });
+      addDecoBox(0, 6.4, 0, 120, 0.4, 120, ceilMat);
+      for (let bz = -44; bz <= 52; bz += 12) {
+        addDecoBox(0, 6.0, bz, 118, 0.35, 0.6, chWallMat);
+      }
 
-      addSolidBox(-36, -12, 0, 4.2, 12, 13, chWallMat);
-      addSolidBox( 12,  36, 0, 4.2, 12, 13, chWallMat);
+      // Стартовая тёмная крио-комната (x ∈ [-10, 10], z ∈ [40, 56]) с выходом через шлюз по центру (x ∈ [-3.5, 3.5])
+      addSolidBox(-10.5, -9.8, 0, 6.2, 40, 56, chWallMat);
+      addSolidBox(  9.8, 10.5, 0, 6.2, 40, 56, chWallMat);
+      addSolidBox(-10.5, 10.5, 0, 6.2, 55.6, 56.4, chWallMat);
+      addSolidBox(-10.0, -3.6, 0, 6.2, 39.6, 40.4, chWallMat);
+      addSolidBox(  3.6, 10.0, 0, 6.2, 39.6, 40.4, chWallMat);
+      addSolidBox( -3.6,  3.6, 3.6, 6.2, 39.6, 40.4, chBlockMat);
+      addDecoBox(0, 3.55, 39.55, 7.2, 0.14, 0.14, chNeonB);
+      addDecoBox(0, 3.55, 40.45, 7.2, 0.14, 0.14, chNeonB);
 
-      addSolidBox(-36, -8, 0, 4.2, -16, -15, chWallMat);
-      addSolidBox(  8, 36, 0, 4.2, -16, -15, chWallMat);
-
-      // Криокапсулы и лабораторные столы-укрытия
-      [[-10, 22], [10, 22], [-14, 0], [14, 0], [-10, -24], [10, -24]].forEach(([kx, kz]) => {
-        addSolidBox(kx - 1.4, kx + 1.4, 0, 2.8, kz - 1.4, kz + 1.4, chBlockMat);
-        addDecoBox(kx, 2.85, kz, 2.9, 0.14, 2.9, chNeonB);
+      // Крио-капсулы со стеклянным свечением вдоль стен стартовой комнаты и лабораторного зала
+      const glassMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.32 });
+      const cryoTubeSpots = [[-8.2, 51], [-8.2, 45], [8.2, 51], [8.2, 45], [-20, 26], [20, 26], [-20, 10], [20, 10]];
+      cryoTubeSpots.forEach(([cx, cz]) => {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.5, 12), chBlockMat);
+        base.position.set(cx, 0.25, cz); scene.add(base); arenaDecoMeshes.push(base);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.5, 12), chBlockMat);
+        cap.position.set(cx, 3.4, cz); scene.add(cap); arenaDecoMeshes.push(cap);
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 2.7, 12), glassMat);
+        tube.position.set(cx, 1.85, cz); scene.add(tube); arenaDecoMeshes.push(tube);
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.2, 8), chNeonA);
+        core.position.set(cx, 1.85, cz); scene.add(core); arenaDecoMeshes.push(core);
+        storyAnimProps.push({ kind: 'bob', mesh: core, baseY: 1.85, amp: 0.12, speed: 2.2, phase: cx + cz });
+        solidAABBs.push({ minX: cx - 1.2, maxX: cx + 1.2, minY: 0, maxY: 3.7, minZ: cz - 1.2, maxZ: cz + 1.2 });
       });
-      // Низкие лабораторные барьеры
-      [[-5, 2], [5, 2], [-5, -10], [5, -10], [-18, -28], [18, -28]].forEach(([bx, bz]) => {
-        addSolidBox(bx - 2.4, bx + 2.4, 0, 1.35, bz - 0.5, bz + 0.5, chBlockMat);
+
+      // Переборки лабораторных отсеков с широкими проходами
+      addSolidBox(-42, -7, 0, 6.2, 16, 17, chWallMat);
+      addSolidBox(  7, 42, 0, 6.2, 16, 17, chWallMat);
+      addDecoBox(-24.5, 4.4, 16.5, 35, 0.16, 1.1, chNeonA);
+      addDecoBox( 24.5, 4.4, 16.5, 35, 0.16, 1.1, chNeonA);
+
+      addSolidBox(-42, -9, 0, 6.2, -14, -13, chWallMat);
+      addSolidBox(  9, 42, 0, 6.2, -14, -13, chWallMat);
+      addDecoBox(-25.5, 4.4, -13.5, 33, 0.16, 1.1, chNeonB);
+      addDecoBox( 25.5, 4.4, -13.5, 33, 0.16, 1.1, chNeonB);
+
+      // Лабораторные консоли-укрытия (проверенные координаты, свободные от терминалов и спавна)
+      [[-8, 30], [8, 30], [-10, -2], [10, -2], [-12, -26], [12, -26]].forEach(([bx, bz]) => {
+        addSolidBox(bx - 2.6, bx + 2.6, 0, 1.4, bz - 0.6, bz + 0.6, chBlockMat);
+        addDecoBox(bx, 1.44, bz, 5.2, 0.08, 1.24, chNeonA);
       });
+
+      // Локальные тёмно-атмосферные светильники (мерцающий красный аварийный свет в криокамере + холодный синий в коридорах)
+      addStoryLight(0xff1744, 2.4, 22, 0, 4.8, 48, 'alarm');
+      addStoryLight(0x00e5ff, 2.2, 26, 0, 4.8, 26, 'pulse');
+      addStoryLight(0x00e5ff, 2.0, 28, -16, 4.8, 2, 'strobe');
+      addStoryLight(0x00e5ff, 2.0, 28,  16, 4.8, 2, 'pulse');
+      addStoryLight(0xff3d57, 2.4, 30, 0, 4.8, -28, 'alarm');
     } else if (chapterId === 2) {
-      // ГЛАВА 2: Открытый полигон Нео-Аркадия с 2 снайперскими башнями и центральным мостом
+      // ===== ГЛАВА 2: НОЧНОЙ ПОЛИГОН «НЕО-АРКАДИЯ» =====
       TOWERS = [
         { cx: -34, cz: -30, accent: chNeonA },
         { cx:  34, cz:  26, accent: chNeonB }
       ];
       TOWERS.forEach(t => buildClimbableTower(t.cx, t.cz, t.accent));
 
+      // Неоновые звёзды / высотные огни в небе полигона
+      const starGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
+      for (let s = 0; s < 36; s++) {
+        const sm = new THREE.Mesh(starGeo, s % 2 === 0 ? chNeonA : chNeonB);
+        sm.position.set((Math.sin(s * 12.7) * 55), 24 + (s % 7) * 2.5, (Math.cos(s * 9.3) * 55));
+        scene.add(sm); arenaDecoMeshes.push(sm);
+      }
+
+      // Центральный небесный мост (y = 3.6) с арками
       addSolidBox(-14, 14, 3.25, 3.6, -2.5, 2.5, bridgeMat, true);
       addRamp(-23, -14, -2.5, 2.5, 'x', -23, -14, 0, 3.6, rampMat);
       addRamp( 14,  23, -2.5, 2.5, 'x',  23,  14, 0, 3.6, rampMat);
-      addDecoBox(0, 3.45, -2.55, 28, 0.12, 0.12, chNeonA);
-      addDecoBox(0, 3.45,  2.55, 28, 0.12, 0.12, chNeonA);
+      addDecoBox(0, 3.45, -2.55, 28, 0.14, 0.14, chNeonA);
+      addDecoBox(0, 3.45,  2.55, 28, 0.14, 0.14, chNeonA);
+      [-12, 0, 12].forEach(ax => {
+        addDecoBox(ax, 6.2, -2.5, 0.4, 5.2, 0.4, chWallMat);
+        addDecoBox(ax, 6.2,  2.5, 0.4, 5.2, 0.4, chWallMat);
+        addDecoBox(ax, 8.8,  0,   0.4, 0.4, 5.4, chNeonB);
+      });
 
-      [[-16, 16], [16, 16], [-16, -16], [16, -16], [0, -32], [0, 24]].forEach(([ux, uz]) => {
+      // Тактические укрытия (НИ ОДНО не пересекается с терминалами 2.1: [-30,10], [30,10], [0,-40]!)
+      [[-14, 16], [14, 16], [-16, -16], [16, -16], [0, -28], [0, 30]].forEach(([ux, uz]) => {
         addSolidBox(ux - 3.2, ux + 3.2, 0, 1.6, uz - 0.7, uz + 0.7, chBlockMat);
         addDecoBox(ux, 1.65, uz, 6.4, 0.1, 1.45, chNeonB);
       });
-    } else if (chapterId === 3) {
-      // ГЛАВА 3: Реакторный цех (центральный реактор, кольцевой мостик y=3.6, энергоколонны)
-      addSolidBox(-6.5, 6.5, 0, 11.0, -6.5, 6.5, chWallMat);
-      addDecoBox(0, 2.4, 0, 13.3, 0.25, 13.3, chNeonA);
-      addDecoBox(0, 5.2, 0, 13.3, 0.25, 13.3, chNeonB);
-      addDecoBox(0, 8.2, 0, 13.3, 0.25, 13.3, chNeonA);
 
-      // Верхняя платформа и пандусы в северной части цеха (y = 3.6)
+      // Прожекторные вышки-фонари по периметру
+      [[-36, 36], [36, -36], [0, 0]].forEach(([lx, lz]) => {
+        addStoryLight(0x00e676, 1.8, 36, lx, 8.0, lz, 'pulse');
+      });
+    } else if (chapterId === 3) {
+      // ===== ГЛАВА 3: ИНДУСТРИАЛЬНЫЙ РЕАКТОРНЫЙ ЦЕХ (ВРАЩАЮЩЕЕСЯ ЯДРО + ПЛАЗМА-КАНАЛЫ) =====
+      // Центральная колонна реактора + вращающиеся огненные энергокольца!
+      addSolidBox(-5.8, 5.8, 0, 13.0, -5.8, 5.8, chWallMat);
+      const coreCyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.3, 6.3, 1.6, 16),
+        new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.75 })
+      );
+      coreCyl.position.set(0, 5.2, 0); scene.add(coreCyl); arenaDecoMeshes.push(coreCyl);
+
+      for (let r = 0; r < 3; r++) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(8.2 + r * 0.9, 0.24, 8, 28),
+          r % 2 === 0 ? chNeonA : chNeonB
+        );
+        ring.position.set(0, 3.6 + r * 2.4, 0);
+        ring.rotation.x = Math.PI / 2 + (r - 1) * 0.25;
+        scene.add(ring); arenaDecoMeshes.push(ring);
+        storyAnimProps.push({ kind: 'spinY', mesh: ring, speed: (r % 2 === 0 ? 1.1 : -1.4) });
+      }
+
+      // Светящиеся энергоканалы в полу (декоративные)
+      addDecoBox(0, 0.04, 0, 114, 0.04, 2.2, chNeonB);
+      addDecoBox(0, 0.04, 0, 2.2, 0.04, 114, chNeonA);
+
+      // Северная металлическая эстакада (y = 3.6) с двумя пандусами
       addSolidBox(-16, 16, 3.25, 3.6, -26, -18, bridgeMat, true);
       addRamp(-25, -16, -26, -18, 'x', -25, -16, 0, 3.6, rampMat);
       addRamp( 16,  25, -26, -18, 'x',  25,  16, 0, 3.6, rampMat);
       addDecoBox(0, 3.45, -17.9, 32, 0.14, 0.14, chNeonA);
+      addDecoBox(0, 3.45, -26.1, 32, 0.14, 0.14, chNeonB);
 
-      // Турбины и теплообменники по бокам
-      [[-24, 14], [24, 14], [-24, -6], [24, -6], [-16, 28], [16, 28]].forEach(([tx, tz]) => {
-        addSolidBox(tx - 2.2, tx + 2.2, 0, 3.4, tz - 2.2, tz + 2.2, chBlockMat);
-        addDecoBox(tx, 1.8, tz, 4.5, 0.16, 4.5, chNeonB);
+      // Массивные турбины-колонны по бокам цеха
+      [[-24, 16], [24, 16], [-24, -6], [24, -6], [-16, 30], [16, 30]].forEach(([tx, tz]) => {
+        addSolidBox(tx - 2.2, tx + 2.2, 0, 4.2, tz - 2.2, tz + 2.2, chBlockMat);
+        addDecoBox(tx, 2.0, tz, 4.55, 0.18, 4.55, chNeonB);
+        addDecoBox(tx, 3.6, tz, 4.55, 0.18, 4.55, chNeonA);
       });
+
+      addStoryLight(0xff6d00, 3.2, 42, 0, 6.5, 0, 'pulse');
+      addStoryLight(0xff3d00, 2.0, 28, -28, 4.5, -6, 'alarm');
+      addStoryLight(0xff3d00, 2.0, 28,  28, 4.5, -6, 'alarm');
+      addStoryLight(0xff9100, 2.0, 30, 0, 6.2, -22, 'pulse');
     } else if (chapterId === 4) {
-      // ГЛАВА 4: Серверный архив (ряды высоких серверных стоек-лабиринтов)
+      // ===== ГЛАВА 4: ЗАКРЫТЫЙ ДАТА-ЦЕНТР «СЕРВЕРНЫЙ АРХИВ» + ЗОЛОТОЕ ХРАНИЛИЩЕ =====
+      const ceilMat = new THREE.MeshStandardMaterial({ color: 0x051112, roughness: 0.9, metalness: 0.5 });
+      addDecoBox(0, 7.0, 0, 120, 0.4, 120, ceilMat);
+      for (let cz = -40; cz <= 48; cz += 14) {
+        addDecoBox(0, 6.7, cz, 118, 0.25, 0.5, chNeonA);
+      }
+
+      // Ряды высоких серверных стоек с мигающими диодами
       const serverRows = [
-        [-22, -6, 18], [6, 22, 18],
-        [-26, -10, 4], [10, 26, 4],
-        [-22, -6, -10], [6, 22, -10],
-        [-26, -10, -24], [10, 26, -24]
+        [-24, -8, 18], [8, 24, 18],
+        [-28, -12, 4], [12, 28, 4],
+        [-24, -8, -10], [8, 24, -10],
+        [-28, -12, -24], [12, 28, -24]
       ];
-      serverRows.forEach(([x1, x2, zc]) => {
-        addSolidBox(x1, x2, 0, 4.4, zc - 1.1, zc + 1.1, chBlockMat);
-        addDecoBox((x1 + x2) / 2, 2.2, zc - 1.14, x2 - x1, 0.12, 0.08, chNeonA);
-        addDecoBox((x1 + x2) / 2, 2.2, zc + 1.14, x2 - x1, 0.12, 0.08, chNeonB);
+      serverRows.forEach(([x1, x2, zc], idx) => {
+        addSolidBox(x1, x2, 0, 4.8, zc - 1.1, zc + 1.1, chBlockMat);
+        const mx = (x1 + x2) / 2;
+        addDecoBox(mx, 2.4, zc - 1.14, x2 - x1, 0.12, 0.08, chNeonA);
+        addDecoBox(mx, 2.4, zc + 1.14, x2 - x1, 0.12, 0.08, chNeonB);
+        const led = addDecoBox(mx, 3.7, zc + 1.15, (x2 - x1) * 0.7, 0.16, 0.08, idx % 2 === 0 ? chNeonA : chNeonB);
+        storyAnimProps.push({ kind: 'blink', mesh: led, speed: 3.5 + (idx % 3), phase: idx * 1.3 });
       });
-      // Низкие терминальные консоли в центральном проходе
-      [[-4, 24], [4, 24], [-4, -18], [4, -18]].forEach(([cx, cz]) => {
-        addSolidBox(cx - 1.4, cx + 1.4, 0, 1.3, cz - 0.6, cz + 0.6, chWallMat);
+
+      // Золотой павильон Секретного хранилища вокруг (0, 11) — место супер-сета брони в 4.2!
+      const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd740 });
+      [[-3.6, 7.4], [3.6, 7.4], [-3.6, 14.6], [3.6, 14.6]].forEach(([gx, gz]) => {
+        addSolidBox(gx - 0.35, gx + 0.35, 0, 4.6, gz - 0.35, gz + 0.35, chWallMat);
+        addDecoBox(gx, 2.3, gz, 0.76, 0.16, 0.76, goldMat);
       });
+      addDecoBox(0, 4.65, 11, 7.8, 0.18, 7.8, goldMat);
+      addStoryLight(0xffd740, 2.6, 20, 0, 4.0, 11, 'pulse');
+
+      // Освещение серверных коридоров
+      addStoryLight(0x18ffff, 2.0, 28, 0, 5.2, 34, 'pulse');
+      addStoryLight(0x18ffff, 2.0, 28, 0, 5.2, -10, 'strobe');
+      addStoryLight(0x76ff03, 2.2, 30, 0, 5.2, -32, 'pulse');
     } else if (chapterId === 5) {
-      // ГЛАВА 5: Цитадель Ядро Оракула (многоуровневая арена с 2 башнями и командной платформой)
+      // ===== ГЛАВА 5: ЦИТАДЕЛЬ «ЯДРО ОРАКУЛА» (БАГРОВО-ФИОЛЕТОВЫЙ ТРОННЫЙ ЗАЛ + КВАНТОВЫЕ КОЛЬЦА) =====
       TOWERS = [
         { cx: -30, cz: -26, accent: chNeonB },
         { cx:  30, cz: -26, accent: chNeonB }
@@ -6239,21 +6898,160 @@ function initGame() {
       addRamp(-14, 14, -20, -11, 'z', -11, -20, 0, 3.6, rampMat);
       addDecoBox(0, 3.45, -28.05, 28, 0.16, 0.16, chNeonB);
 
-      // Квантовый обелиск Оракула в глубине зала
-      addSolidBox(-4.5, 4.5, 0, 12.0, -44, -36, chWallMat);
-      addDecoBox(0, 3.0, -40, 9.3, 0.24, 8.3, chNeonA);
-      addDecoBox(0, 6.5, -40, 9.3, 0.24, 8.3, chNeonB);
-      addDecoBox(0, 10.0, -40, 9.3, 0.24, 8.3, chNeonA);
+      // Квантовый обелиск Оракула в глубине зала + 3 огромных вращающихся гирокольца!
+      addSolidBox(-4.5, 4.5, 0, 14.0, -45, -37, chWallMat);
+      addDecoBox(0, 3.0, -41, 9.3, 0.24, 8.3, chNeonA);
+      addDecoBox(0, 7.0, -41, 9.3, 0.24, 8.3, chNeonB);
+      addDecoBox(0, 11.0, -41, 9.3, 0.24, 8.3, chNeonA);
+
+      for (let q = 0; q < 3; q++) {
+        const qRing = new THREE.Mesh(
+          new THREE.TorusGeometry(9.0 + q * 1.8, 0.22, 8, 32),
+          q % 2 === 0 ? chNeonA : chNeonB
+        );
+        qRing.position.set(0, 7.5, -41);
+        scene.add(qRing); arenaDecoMeshes.push(qRing);
+        storyAnimProps.push({ kind: 'spinXYZ', mesh: qRing, speed: 0.7 + q * 0.35 });
+      }
 
       // Оборонительные барьеры бастиона
-      [[-14, 20], [14, 20], [-18, 2], [18, 2], [0, 10]].forEach(([bx, bz]) => {
+      [[-14, 22], [14, 22], [-18, 2], [18, 2], [0, 14]].forEach(([bx, bz]) => {
         addSolidBox(bx - 3.0, bx + 3.0, 0, 1.6, bz - 0.7, bz + 0.7, chBlockMat);
         addDecoBox(bx, 1.65, bz, 6.0, 0.1, 1.45, chNeonA);
       });
+
+      addStoryLight(0xff1744, 3.0, 48, 0, 8.5, -36, 'alarm');
+      addStoryLight(0xe040fb, 2.4, 36, 0, 6.5, 8, 'pulse');
     }
 
     bakeGroundNavGrid();
     computeFlowField(centerFlowDist, [{ x: 0, z: 0 }, { x: 0, z: 4 }, { x: 0, z: -4 }], false);
+  }
+
+  // ===================== ЗАЩИТА ОТ СПАВНА ВНУТРИ ТЕКСТУР / СТЕН =====================
+  function isPosBlockedBySolid(x, y, z, pad = 1.05) {
+    for (let i = 0; i < solidAABBs.length; i++) {
+      const b = solidAABBs[i];
+      if (b.maxY <= y + 0.15 || b.minY >= y + 2.2) continue;
+      if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
+    }
+    return false;
+  }
+
+  function findSafeWorldSpot(x, y, z, pad = 1.05) {
+    if (!isPosBlockedBySolid(x, y, z, pad)) return { x, y, z };
+    for (let rad = 1.5; rad <= 9.0; rad += 1.5) {
+      for (let a = 0; a < 12; a++) {
+        const ang = (a / 12) * Math.PI * 2;
+        const tx = clamp(x + Math.cos(ang) * rad, -ARENA_HALF + 3, ARENA_HALF - 3);
+        const tz = clamp(z + Math.sin(ang) * rad, -ARENA_HALF + 3, ARENA_HALF - 3);
+        if (!isPosBlockedBySolid(tx, y, tz, pad)) return { x: tx, y, z: tz };
+      }
+    }
+    return { x, y, z };
+  }
+
+  // ===================== ДВИЖОК 3D-КАТСЦЕН =====================
+  let cutsceneState = {
+    active: false,
+    shots: [],
+    shotIdx: 0,
+    shotTime: 0,
+    onDone: null,
+    lastCharCount: 0
+  };
+
+  function startStoryCutscene(stampTitle, shots, onDone) {
+    if (!shots || shots.length === 0) {
+      if (onDone) onDone();
+      return;
+    }
+    cutsceneState.active = true;
+    cutsceneState.shots = shots;
+    cutsceneState.shotIdx = 0;
+    cutsceneState.shotTime = 0;
+    cutsceneState.onDone = onDone;
+    cutsceneState.lastCharCount = 0;
+
+    const stEl = document.getElementById('cutscene-stamp');
+    if (stEl) stEl.textContent = stampTitle || 'СЮЖЕТНАЯ КАМПАНИЯ';
+    applyCutsceneShotUI(shots[0]);
+    showScreen('CUTSCENE');
+  }
+
+  function applyCutsceneShotUI(shot) {
+    const spEl = document.getElementById('cutscene-speaker');
+    const txEl = document.getElementById('cutscene-text');
+    const box = document.getElementById('cutscene-sub-box');
+    const fade = document.getElementById('cutscene-fade');
+    if (spEl) {
+      spEl.textContent = shot.speaker || '📡 СВЯЗЬ';
+      spEl.style.color = shot.color || '#00E5FF';
+    }
+    if (box) box.style.borderColor = shot.color || '#00E5FF';
+    if (txEl) txEl.textContent = '';
+    if (fade) fade.style.opacity = shot.fadeFromBlack ? '1' : '0';
+    cutsceneState.lastCharCount = 0;
+    playTone(520, 0.08, 'sine', 0.05);
+  }
+
+  function finishStoryCutscene() {
+    if (!cutsceneState.active) return;
+    cutsceneState.active = false;
+    const cb = cutsceneState.onDone;
+    cutsceneState.onDone = null;
+    const fade = document.getElementById('cutscene-fade');
+    if (fade) fade.style.opacity = '0';
+    if (cb) cb();
+  }
+
+  function updateStoryCutscene(dt) {
+    if (!cutsceneState.active) return;
+    const shot = cutsceneState.shots[cutsceneState.shotIdx];
+    if (!shot) { finishStoryCutscene(); return; }
+
+    cutsceneState.shotTime += dt;
+    const dur = Math.max(1.2, shot.dur || 3.2);
+    const tRaw = clamp(cutsceneState.shotTime / dur, 0, 1);
+    // Плавное кинематографическое сглаживание (smoothstep)
+    const t = tRaw * tRaw * (3 - 2 * tRaw);
+
+    const cx = THREE.MathUtils.lerp(shot.from[0], shot.to[0], t);
+    const cy = THREE.MathUtils.lerp(shot.from[1], shot.to[1], t);
+    const cz = THREE.MathUtils.lerp(shot.from[2], shot.to[2], t);
+    const lx = THREE.MathUtils.lerp(shot.lookFrom[0], shot.lookTo[0], t);
+    const ly = THREE.MathUtils.lerp(shot.lookFrom[1], shot.lookTo[1], t);
+    const lz = THREE.MathUtils.lerp(shot.lookFrom[2], shot.lookTo[2], t);
+
+    camera.rotation.z = 0;
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(lx, ly, lz);
+
+    // Плавное «открытие глаз» из темноты в первой катсцене
+    if (shot.fadeFromBlack) {
+      const fade = document.getElementById('cutscene-fade');
+      if (fade) fade.style.opacity = String(clamp(1 - (cutsceneState.shotTime / 1.35), 0, 1));
+    }
+
+    // Эффект печатной машинки для субтитров
+    const fullText = shot.text || '';
+    const chars = Math.min(fullText.length, Math.floor(cutsceneState.shotTime * 38));
+    if (chars !== cutsceneState.lastCharCount) {
+      cutsceneState.lastCharCount = chars;
+      const txEl = document.getElementById('cutscene-text');
+      if (txEl) txEl.textContent = fullText.slice(0, chars);
+      if (chars % 5 === 0) playTone(780, 0.015, 'triangle', 0.018);
+    }
+
+    if (cutsceneState.shotTime >= dur) {
+      cutsceneState.shotIdx += 1;
+      cutsceneState.shotTime = 0;
+      if (cutsceneState.shotIdx >= cutsceneState.shots.length) {
+        finishStoryCutscene();
+      } else {
+        applyCutsceneShotUI(cutsceneState.shots[cutsceneState.shotIdx]);
+      }
+    }
   }
 
   // ===================== ОБЪЕКТЫ НА КАРТЕ В СЮЖЕТЕ (КАПСУЛЫ СНАРЯЖЕНИЯ, ТЕРМИНАЛЫ, ТОЧКА УДЕРЖАНИЯ) =====================
@@ -6309,20 +7107,29 @@ function initGame() {
     const m = STORY_MISSIONS[storyRuntime.missionIndex - 1];
     if (!m) return;
     pill.classList.add('show');
+    if (storyRuntime.waitingForWeapon) {
+      pill.textContent = `🎯 ${m.code}: Найдите и подберите Автомат в синей капсуле!`;
+      return;
+    }
+    const totalPhases = (m.phases && m.phases.length) || 1;
+    const curPhaseNum = Math.min(totalPhases, (storyRuntime.phaseIdx || 0) + 1);
     if (m.type === 'terminals') {
       pill.textContent = `🎯 ${m.code}: Терминалы ${storyRuntime.objectivesDone}/${storyRuntime.objectivesTotal} • Врагов: ${enemies.length}`;
     } else if (m.type === 'hold') {
       const pct = Math.min(100, Math.round((storyRuntime.holdTimer / Math.max(1, storyRuntime.holdRequired)) * 100));
-      pill.textContent = `🎯 ${m.code}: Загрузка данных ${pct}% (${Math.ceil(Math.max(0, storyRuntime.holdRequired - storyRuntime.holdTimer))}с) • Врагов: ${enemies.length}`;
+      pill.textContent = `🎯 ${m.code}: Загрузка ${pct}% (${Math.ceil(Math.max(0, storyRuntime.holdRequired - storyRuntime.holdTimer))}с) • Врагов: ${enemies.length}`;
     } else {
-      pill.textContent = `🎯 ${m.code}: Зачистка сектора • Осталось врагов: ${enemies.length}`;
+      const phaseTag = totalPhases > 1 ? `Волна ${curPhaseNum}/${totalPhases} • ` : '';
+      pill.textContent = `🎯 ${m.code}: ${phaseTag}Осталось врагов: ${enemies.length}`;
     }
   }
 
   function spawnStoryLootCrate(cfg) {
+    const safe = findSafeWorldSpot(cfg.x, cfg.y || 0, cfg.z, 1.15);
+    const placedCfg = { ...cfg, x: safe.x, y: safe.y, z: safe.z };
     const g = new THREE.Group();
-    const isSuper = cfg.kind === 'super_armor_random';
-    const colHex = isSuper ? 0xffd740 : (cfg.kind === 'weapon' ? 0x00e5ff : (cfg.kind === 'emp' ? 0xe040fb : 0x00e676));
+    const isSuper = placedCfg.kind === 'super_armor_random';
+    const colHex = isSuper ? 0xffd740 : (placedCfg.kind === 'weapon' ? 0x00e5ff : (placedCfg.kind === 'emp' ? 0xe040fb : 0x00e676));
 
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(1.1, 0.75, 1.1),
@@ -6342,30 +7149,54 @@ function initGame() {
     ring.position.y = 0.06;
 
     g.add(base, core, ring);
-    g.position.set(cfg.x, cfg.y, cfg.z);
+    g.position.set(placedCfg.x, placedCfg.y, placedCfg.z);
     scene.add(g);
-    storyLootObjects.push({ cfg, mesh: g, core, collected: false });
+    storyLootObjects.push({ cfg: placedCfg, mesh: g, core, collected: false });
   }
 
   function spawnStoryTerminal(cfg, idx) {
+    const safe = findSafeWorldSpot(cfg.x, cfg.y || 0, cfg.z, 1.25);
+    const placedCfg = { ...cfg, x: safe.x, y: safe.y, z: safe.z };
     const g = new THREE.Group();
     const pillar = new THREE.Mesh(
       new THREE.BoxGeometry(0.9, 1.8, 0.9),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 })
     );
     pillar.position.y = 0.9;
+    const screenPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 0.46, 0.94),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+    );
+    screenPanel.position.y = 1.32;
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xffd740 });
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), beaconMat);
-    beacon.position.y = 2.15;
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd740, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.45, 32), ringMat);
+    beacon.position.y = 2.18;
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd740, side: THREE.DoubleSide, transparent: true, opacity: 0.78 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.48, 32), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.06;
 
-    g.add(pillar, beacon, ring);
-    g.position.set(cfg.x, cfg.y, cfg.z);
+    g.add(pillar, screenPanel, beacon, ring);
+    g.position.set(placedCfg.x, placedCfg.y, placedCfg.z);
     scene.add(g);
-    storyTerminalObjects.push({ cfg, idx, mesh: g, beaconMat, ringMat, activated: false });
+    storyTerminalObjects.push({ cfg: placedCfg, idx, mesh: g, beaconMat, ringMat, activated: false });
+  }
+
+  function spawnStoryWaveList(list, bannerText = null) {
+    if (!Array.isArray(list)) return;
+    list.forEach(eCfg => {
+      const safe = (eCfg.role === 'sniper' || eCfg.role === 'drone' || eCfg.role === 'boss_drone')
+        ? { x: eCfg.x, y: eCfg.y || 0, z: eCfg.z }
+        : findSafeWorldSpot(eCfg.x, eCfg.y || 0, eCfg.z, 0.95);
+      spawnEnemy(eCfg.role, 1, new THREE.Vector3(safe.x, safe.y, safe.z), false);
+    });
+    if (bannerText) {
+      waveBannerEl.textContent = bannerText;
+      waveBannerEl.style.color = bannerText.includes('БОСС') ? '#FF3D57' : '#00E5FF';
+      waveBannerEl.classList.add('show');
+      setTimeout(() => waveBannerEl.classList.remove('show'), 2400);
+      playTone(bannerText.includes('БОСС') ? 210 : 480, 0.16, 'triangle', 0.09);
+    }
   }
 
   function collectStoryLootCrate(crate) {
@@ -6374,6 +7205,7 @@ function initGame() {
     scene.remove(crate.mesh);
     const cfg = crate.cfg;
     const sp = saveData.storyProgress;
+    const curM = STORY_MISSIONS[storyRuntime.missionIndex - 1];
 
     if (cfg.kind === 'weapon') {
       if (!storyRuntime.weapons.includes(cfg.weaponId)) storyRuntime.weapons.push(cfg.weaponId);
@@ -6383,6 +7215,18 @@ function initGame() {
       sp.selectedWeapon = cfg.weaponId;
       showStoryLootBanner(`🔫 ПОЛУЧЕНО ОРУЖИЕ: ${WEAPONS[cfg.weaponId].name}!`, '#00E5FF');
       spawnExplosion(new THREE.Vector3(cfg.x, cfg.y + 1.0, cfg.z), 0x00e5ff, 16);
+
+      // В Миссии 1.1 подбор первого оружия включает тревогу и запускает Волну 1!
+      if (storyRuntime.waitingForWeapon && curM) {
+        storyRuntime.waitingForWeapon = false;
+        storyRuntime.phaseIdx = 0;
+        if (curM.radioOnWeapon) {
+          showStoryRadio(curM.radioOnWeapon.speaker, curM.radioOnWeapon.color, curM.radioOnWeapon.text, 5000);
+        }
+        if (curM.phases && curM.phases[0]) {
+          spawnStoryWaveList(curM.phases[0], '🚨 ТРЕВОГА! ВОЛНА 1 / ' + curM.phases.length);
+        }
+      }
     } else if (cfg.kind === 'armor') {
       (cfg.slots || []).forEach(sl => {
         const item = makeArmorItem(cfg.setId, sl);
@@ -6416,19 +7260,19 @@ function initGame() {
       const sName = sObj ? sObj.name : (chosenSuper === 5 ? 'Инферно' : 'Токсин');
       const sCol = sObj ? sObj.color : '#FFD740';
       showStoryLootBanner(`🌟 ВЫПАЛ СУПЕР-СЕТ БРОНИ: «${sName}» (4/4)!`, sCol);
-      showStoryRadio('📡 СВЯЗНОЙ «ВЕКТОР-7»', sCol, `Невероятно! Ты нашёл полный легендарный комплект «${sName}»! Теперь мы готовы к финалу!`);
+      showStoryRadio('📡 СВЯЗНОЙ «ВЕКТОР-7»', sCol, `Невероятно! Ты нашёл полный легендарный комплект «${sName}»! Теперь держи точку загрузки!`);
       spawnExplosion(new THREE.Vector3(cfg.x, cfg.y + 1.2, cfg.z), chosenSuper === 5 ? 0xff6d00 : 0x39ff14, 28);
     }
 
     persistSave(false);
     updatePlayHUD();
+    updateStoryObjectiveHUD();
     playTone(660, 0.1, 'triangle', 0.1);
     setTimeout(() => playTone(980, 0.16, 'triangle', 0.1), 85);
     vibrate([40, 25, 60]);
   }
 
   function applyStoryBaselineLoadout(missionIdx) {
-    // Восстанавливаем прогресс находок до текущей миссии (если игрок переигрывает миссию или продолжает)
     const sp = saveData.storyProgress;
     storyRuntime.weapons = [];
     storyRuntime.equipment = { helmet: null, chest: null, legs: null, boots: null, mod1: null, mod2: null };
@@ -6472,7 +7316,7 @@ function initGame() {
     gameMode = 'STORY';
     inBaseMode = false;
     roundStarted = true;
-    wave = idx; // для масштабирования силы врагов по ходу сюжета
+    wave = idx;
     runKills = 0;
 
     storyRuntime.active = true;
@@ -6481,6 +7325,9 @@ function initGame() {
     storyRuntime.objectivesDone = 0;
     storyRuntime.holdTimer = 0;
     storyRuntime.holdRequired = m.holdDuration || 0;
+    storyRuntime.holdWaveIdx = 0;
+    storyRuntime.phaseIdx = 0;
+    storyRuntime.waitingForWeapon = Boolean(m.waitForWeapon);
     storyRuntime.completed = false;
 
     applyStoryBaselineLoadout(idx);
@@ -6504,16 +7351,16 @@ function initGame() {
     poisonWarn.classList.remove('show');
     waveEnemiesLeft = 0;
 
-    // Строим уникальную 3D-карту главы
+    // Строим стилизованную 3D-карту главы
     buildStoryChapterMap(m.chapter);
 
-    // Спавним капсулы снаряжения на карте
+    // Спавним капсулы снаряжения на карте (с защитой от пересечения со стенами)
     (m.lootCrates || []).forEach(c => spawnStoryLootCrate(c));
 
-    // Спавним терминалы (если миссия на активацию точек)
+    // Спавним терминалы (с защитой от пересечения со стенами)
     (m.terminals || []).forEach((t, tIdx) => spawnStoryTerminal(t, tIdx));
 
-    // Спавним зону удержания (если миссия на загрузку данных)
+    // Спавним зону удержания
     if (m.type === 'hold' && m.holdZone) {
       const hz = m.holdZone;
       const ring = new THREE.Mesh(
@@ -6526,22 +7373,22 @@ function initGame() {
       storyHoldZoneMesh = ring;
     }
 
-    // Спавним врагов миссии
-    (m.enemies || []).forEach(eCfg => {
-      spawnEnemy(eCfg.role, 1, new THREE.Vector3(eCfg.x, eCfg.y || 0, eCfg.z), false);
-    });
+    // Спавним 1-ю волну врагов (если не ждём подбора первого оружия в 1.1)
+    if (!storyRuntime.waitingForWeapon && m.phases && m.phases[0]) {
+      spawnStoryWaveList(m.phases[0], null);
+    }
 
     // Позиция игрока
-    const spPos = m.spawnPos || { x: 0, y: 0, z: 42 };
-    playerPos.set(spPos.x, spPos.y, spPos.z);
+    const spPos = m.spawnPos || { x: 0, y: 0, z: 46 };
+    const safePlayer = findSafeWorldSpot(spPos.x, spPos.y || 0, spPos.z, 0.8);
+    playerPos.set(safePlayer.x, safePlayer.y, safePlayer.z);
     playerVelY = 0;
     isGrounded = true;
-    peakAirY = spPos.y;
+    peakAirY = safePlayer.y;
     setCrouch(false);
     currentEyeHeight = EYE_HEIGHT;
     camYaw = 0; camPitch = 0; targetYaw = 0; targetPitch = 0;
 
-    // Патроны и здоровье
     Object.keys(WEAPONS).forEach(wk => { ammo[wk] = getMagSize(wk); });
     hp = getMaxHp();
     equipWeapon(storyRuntime.selectedWeapon);
@@ -6553,31 +7400,32 @@ function initGame() {
     zoneRadiusText.style.color = '#FFD740';
 
     updatePlayerFlowField();
-    showScreen('PLAY');
-    updatePlayHUD();
-    updateStoryObjectiveHUD();
 
-    waveBannerEl.textContent = `ГЛАВА ${m.chapter} • МИССИЯ ${m.code}: ${m.title.toUpperCase()}`;
-    waveBannerEl.style.color = '#FFD740';
-    waveBannerEl.classList.add('show');
-    setTimeout(() => waveBannerEl.classList.remove('show'), 2600);
+    const beginPlayAfterCutscene = () => {
+      showScreen('PLAY');
+      updatePlayHUD();
+      updateStoryObjectiveHUD();
 
-    if (m.radioStart && m.radioStart.length > 0) {
-      showStoryRadio(m.radioStart[0].speaker, m.radioStart[0].color, m.radioStart[0].text, 5200);
-      if (m.radioStart[1]) {
-        setTimeout(() => {
-          if (gameMode === 'STORY' && state === 'PLAY' && storyRuntime.missionIndex === idx) {
-            showStoryRadio(m.radioStart[1].speaker, m.radioStart[1].color, m.radioStart[1].text, 5200);
-          }
-        }, 5400);
+      waveBannerEl.textContent = `ГЛАВА ${m.chapter} • МИССИЯ ${m.code}: ${m.title.toUpperCase()}`;
+      waveBannerEl.style.color = '#FFD740';
+      waveBannerEl.classList.add('show');
+      setTimeout(() => waveBannerEl.classList.remove('show'), 2600);
+
+      if (m.radioStart && m.radioStart.length > 0) {
+        showStoryRadio(m.radioStart[0].speaker, m.radioStart[0].color, m.radioStart[0].text, 5200);
       }
-    }
+      if (isMobileUI) {
+        zoneHints.classList.add('show');
+        setTimeout(() => zoneHints.classList.remove('show'), 4000);
+      }
+      lockPointerPC();
+    };
 
-    if (isMobileUI) {
-      zoneHints.classList.add('show');
-      setTimeout(() => zoneHints.classList.remove('show'), 4000);
+    if (m.introCutscene && m.introCutscene.length > 0) {
+      startStoryCutscene(`ГЛАВА ${m.chapter} • МИССИЯ ${m.code} — ${m.title}`, m.introCutscene, beginPlayAfterCutscene);
+    } else {
+      beginPlayAfterCutscene();
     }
-    lockPointerPC();
   }
 
   function updateStoryMissionLogic(dt) {
@@ -6592,17 +7440,17 @@ function initGame() {
       lo.core.rotation.y += dt * 2.4;
       lo.core.position.y = 1.15 + Math.sin(clockTime * 3.5 + i) * 0.12;
       const d = Math.hypot(playerPos.x - lo.cfg.x, (playerPos.y + 0.8) - (lo.cfg.y + 0.8), playerPos.z - lo.cfg.z);
-      if (d < 2.1) {
+      if (d < 2.2) {
         collectStoryLootCrate(lo);
       }
     }
 
-    // 2. Терминалы (для миссий типа 'terminals')
+    // 2. Терминалы + сброс отряда перехвата при активации!
     for (let i = 0; i < storyTerminalObjects.length; i++) {
       const tm = storyTerminalObjects[i];
       if (tm.activated) continue;
       const d = Math.hypot(playerPos.x - tm.cfg.x, playerPos.y - tm.cfg.y, playerPos.z - tm.cfg.z);
-      if (d < 2.6) {
+      if (d < 2.8) {
         tm.activated = true;
         tm.beaconMat.color.setHex(0x00e676);
         tm.ringMat.color.setHex(0x00e676);
@@ -6612,25 +7460,58 @@ function initGame() {
         setTimeout(() => playTone(980, 0.16, 'triangle', 0.09), 90);
         vibrate([35, 25, 45]);
         showStoryLootBanner(`✅ Активирован: ${tm.cfg.label} (${storyRuntime.objectivesDone}/${storyRuntime.objectivesTotal})`, '#00E676');
+
+        // Подкрепление на взлом терминала
+        if (m.terminalAmbush && m.terminalAmbush[tm.idx]) {
+          spawnStoryWaveList(m.terminalAmbush[tm.idx], `⚠️ ПОДКРЕПЛЕНИЕ ОРАКУЛА!`);
+          showStoryRadio('🤖 ИИ «ОРАКУЛ»', '#FF3D57', `Взлом узла «${tm.cfg.label}»! Отряд перехвата направлен в сектор!`);
+        }
       }
     }
 
-    // 3. Зона удержания / скачивания данных (для миссии 4.2)
+    // 3. Зона удержания + волны подкреплений каждые 12 секунд (миссия 4.2)
     if (m.type === 'hold' && m.holdZone) {
       const hz = m.holdZone;
       const inZone = Math.hypot(playerPos.x - hz.x, playerPos.z - hz.z) <= hz.radius;
       if (inZone && storyRuntime.holdTimer < storyRuntime.holdRequired) {
         storyRuntime.holdTimer = Math.min(storyRuntime.holdRequired, storyRuntime.holdTimer + dt);
         if (storyHoldZoneMesh) storyHoldZoneMesh.material.color.setHex(0x00e676);
+
+        if (m.holdReinforcements) {
+          const threshold = (storyRuntime.holdWaveIdx + 1) * 12;
+          if (storyRuntime.holdTimer >= threshold && storyRuntime.holdWaveIdx < m.holdReinforcements.length) {
+            spawnStoryWaveList(m.holdReinforcements[storyRuntime.holdWaveIdx], `⚠️ НОВАЯ ВОЛНА ЗАЩИТЫ АРХИВА!`);
+            storyRuntime.holdWaveIdx += 1;
+          }
+        }
       } else if (storyHoldZoneMesh) {
         storyHoldZoneMesh.material.color.setHex(0x00e5ff);
       }
     }
 
+    // 4. Многоэтапные волны (phases)
+    if (!storyRuntime.waitingForWeapon && enemies.length === 0 && m.phases && storyRuntime.phaseIdx + 1 < m.phases.length) {
+      storyRuntime.phaseIdx += 1;
+      const nextWave = m.phases[storyRuntime.phaseIdx];
+      const hasBoss = nextWave.some(e => e.role === 'boss' || e.role === 'boss_melee' || e.role === 'boss_drone');
+      const banner = hasBoss
+        ? `⚠️ ВНИМАНИЕ: ВЫХОД БОССА! (ВОЛНА ${storyRuntime.phaseIdx + 1}/${m.phases.length})`
+        : `⚡ ВОЛНА ${storyRuntime.phaseIdx + 1} / ${m.phases.length} — ПОДКРЕПЛЕНИЕ!`;
+      spawnStoryWaveList(nextWave, banner);
+      if (hasBoss) {
+        showStoryRadio('🤖 ИИ «ОРАКУЛ»', '#FF1744', 'Авангард уничтожен. Ввожу в бой тяжёлого Босса сектора!');
+      } else {
+        showStoryRadio('📡 СВЯЗНОЙ «ВЕКТОР-7»', '#00E5FF', `Отлично! Но на радаре новая волна (${storyRuntime.phaseIdx + 1}/${m.phases.length}) — держись!`);
+      }
+      updateStoryObjectiveHUD();
+      return;
+    }
+
     updateStoryObjectiveHUD();
 
-    // 4. Проверка выполнения миссии
-    const enemiesCleared = (enemies.length === 0);
+    // 5. Проверка полного выполнения миссии
+    const allPhasesSpawned = !storyRuntime.waitingForWeapon && (!m.phases || storyRuntime.phaseIdx + 1 >= m.phases.length);
+    const enemiesCleared = allPhasesSpawned && (enemies.length === 0);
     const terminalsDone = (m.type !== 'terminals') || (storyRuntime.objectivesDone >= storyRuntime.objectivesTotal);
     const holdDone = (m.type !== 'hold') || (storyRuntime.holdTimer >= storyRuntime.holdRequired);
 
@@ -6691,7 +7572,6 @@ function initGame() {
     const badge = document.getElementById('story-progress-badge');
     if (badge) badge.textContent = `Пройдено: ${completed.length} / ${STORY_MISSIONS.length}`;
 
-    // Автовыбор актуальной главы при открытии
     const defaultChap = Math.min(5, Math.floor((unlocked - 1) / 3) + 1);
     if (!selectedStoryChapterTab || selectedStoryChapterTab < 1 || selectedStoryChapterTab > 5) {
       selectedStoryChapterTab = defaultChap;
@@ -7880,10 +8760,42 @@ function initGame() {
       }
 
       drawRadar();
+    } else if (state === 'CUTSCENE') {
+      updateStoryCutscene(dt);
     } else if (state !== 'PLAY' && state !== 'SETTINGS' && state !== 'CONTROLS' && state !== 'INV') {
       camera.rotation.z = 0;
       camera.position.set(Math.sin(clockTime * 0.14) * 44, 18.5, Math.cos(clockTime * 0.14) * 44);
       camera.lookAt(0, 1.5, 0);
+    }
+
+    // Анимация декораций и аварийного освещения сюжетных глав
+    if (storyEnvLights.length > 0) {
+      for (let i = 0; i < storyEnvLights.length; i++) {
+        const sl = storyEnvLights[i];
+        if (sl.flicker === 'alarm') {
+          sl.light.intensity = sl.baseIntensity * (0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(clockTime * 5.5 + sl.phase), 2));
+        } else if (sl.flicker === 'pulse') {
+          sl.light.intensity = sl.baseIntensity * (0.7 + 0.3 * Math.sin(clockTime * 2.8 + sl.phase));
+        } else if (sl.flicker === 'strobe') {
+          const v = Math.sin(clockTime * 17 + sl.phase) * Math.sin(clockTime * 3.1 + sl.phase);
+          sl.light.intensity = sl.baseIntensity * (v > -0.35 ? 1.0 : 0.18);
+        }
+      }
+    }
+    if (storyAnimProps.length > 0) {
+      for (let i = 0; i < storyAnimProps.length; i++) {
+        const ap = storyAnimProps[i];
+        if (ap.kind === 'spinY') ap.mesh.rotation.y += ap.speed * dt;
+        else if (ap.kind === 'spinXYZ') {
+          ap.mesh.rotation.x += ap.speed * 0.65 * dt;
+          ap.mesh.rotation.y += ap.speed * dt;
+          ap.mesh.rotation.z += ap.speed * 0.45 * dt;
+        } else if (ap.kind === 'bob') {
+          ap.mesh.position.y = ap.baseY + Math.sin(clockTime * ap.speed + ap.phase) * ap.amp;
+        } else if (ap.kind === 'blink') {
+          ap.mesh.visible = Math.sin(clockTime * ap.speed + ap.phase) > -0.25;
+        }
+      }
     }
 
     for (let i = tracers.length - 1; i >= 0; i--) {
@@ -8069,6 +8981,14 @@ function initGame() {
   document.getElementById('btn-story-next').addEventListener('click', () => {
     const nextIdx = Math.min(STORY_MISSIONS.length, (storyRuntime.missionIndex || 1) + 1);
     startStoryMission(nextIdx);
+  });
+
+  document.getElementById('btn-cutscene-skip').addEventListener('click', () => finishStoryCutscene());
+  window.addEventListener('keydown', e => {
+    if (state === 'CUTSCENE' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
+      e.preventDefault();
+      finishStoryCutscene();
+    }
   });
 
   syncDeviceUIMode();
