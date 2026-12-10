@@ -1742,7 +1742,7 @@
   <div class="oracle-hud-top">
     <span style="color:#FF5252;">🖥️ СУПЕР-БОСС ИИ «ОРАКУЛ»</span>
     <span id="oracle-phase-tag" style="color:#EA80FC;">ФАЗА 1</span>
-    <span id="oracle-hp-val" style="color:#FFFFFF;">3800 / 3800</span>
+    <span id="oracle-hp-val" style="color:#FFFFFF;">12000 / 12000</span>
   </div>
   <div class="oracle-hp-track"><div id="oracle-hp-fill"></div></div>
   <div id="oracle-warn-line">🎯 Стреляй в центральный экран-глаз (крит ×1.5)!</div>
@@ -3752,10 +3752,11 @@ function initGame() {
     }
 
     // Текстовая строка статуса снизу монитора
-    const label = mode === 'laser' ? '>>> MEGA LASER OVERLOAD <<<'
-                : mode === 'slam'  ? '>>> SEISMIC HAND SLAM <<<'
-                : mode === 'spawn' ? '>>> DEPLOYING COMBAT UNITS <<<'
-                : (hpRatio < 0.5 ? 'ORACLE AI // CRITICAL RAGE' : 'ORACLE MAINFRAME // ONLINE');
+    const label = mode === 'shield' ? '>>> PHASE 3 // SHIELD ACTIVE <<<'
+                : mode === 'laser'  ? '>>> MEGA LASER OVERLOAD <<<'
+                : mode === 'slam'   ? '>>> SEISMIC HAND SLAM <<<'
+                : mode === 'spawn'  ? '>>> DEPLOYING COMBAT UNITS <<<'
+                : (hpRatio < 0.3 ? 'ORACLE AI // OMEGA OVERDRIVE' : (hpRatio < 0.65 ? 'ORACLE AI // CRITICAL RAGE' : 'ORACLE MAINFRAME // ONLINE'));
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 24px monospace';
     ctx.textAlign = 'center';
@@ -3864,16 +3865,14 @@ function initGame() {
     const armR = makeOracleArm( 1);
     root.add(armL, armR);
 
-    // Если это декоративная версия (миссии 5.1 и 5.2), накрываем защитным фиолетовым куполом!
-    let domeShield = null;
-    if (isDecorative) {
-      domeShield = new THREE.Mesh(
-        new THREE.SphereGeometry(11.2, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        new THREE.MeshBasicMaterial({ color: 0xe040fb, wireframe: true, transparent: true, opacity: 0.34 })
-      );
-      domeShield.position.y = 0;
-      root.add(domeShield);
-    }
+    // Защитный купол: виден в декоративной версии (5.1–5.2) и активируется в Фазе 3 боя с Оракулом!
+    const domeShield = new THREE.Mesh(
+      new THREE.SphereGeometry(11.2, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshBasicMaterial({ color: isDecorative ? 0xe040fb : 0x00e5ff, wireframe: true, transparent: true, opacity: 0.38 })
+    );
+    domeShield.position.y = 0;
+    domeShield.visible = Boolean(isDecorative);
+    root.add(domeShield);
 
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 0.35), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
     hpBg.position.set(0, 15.6, 0);
@@ -3931,7 +3930,8 @@ function initGame() {
 
   function startOracleHandSlam(en, armSide) {
     const isP2 = en.oracle.phase2;
-    const radius = 6.2;
+    const isP3 = en.oracle.phase3;
+    const radius = isP3 ? 6.8 : 6.2;
     // Целимся рядом с игроком на открытой части карты
     let tx = clamp(playerPos.x + (Math.random() - 0.5) * 4.0, -32, 32);
     let tz = clamp(playerPos.z + (Math.random() - 0.5) * 4.0, -24, 38);
@@ -3965,7 +3965,7 @@ function initGame() {
       x: tx, y: ty, z: tz, radius, armSide,
       phase: 'telegraph',
       timer: 0,
-      teleDur: isP2 ? 1.35 : 1.7,
+      teleDur: isP3 ? 1.15 : (isP2 ? 1.35 : 1.65),
       fistGroup, boomMesh, ringMesh, fillMesh,
       hitDone: false
     });
@@ -3978,20 +3978,38 @@ function initGame() {
     const hpRatio = clamp(en.hp / en.maxHp, 0, 1);
     const bossPos = en.mesh.position;
 
-    // Проверка перехода во 2-ю фазу (< 50% HP)
-    if (!oc.phase2 && hpRatio <= 0.5) {
+    // Проверка перехода во 2-ю фазу (< 65% HP) и 3-ю фазу (< 30% HP с энергощитом!)
+    if (!oc.phase2 && hpRatio <= 0.65) {
       oc.phase2 = true;
       oc.spawnCooldown = 0.4; // немедленный вызов подкрепления
       if (od && od.glowMagMat) od.glowMagMat.color.setHex(0xff6d00);
-      showStoryRadio('🖥️ СУПЕР-БОСС ИИ «ОРАКУЛ»', '#FF1744', 'КРИТИЧЕСКИЕ ПОВРЕЖДЕНИЯ! АКТИВИРУЮ ФАЗУ ЯРОСТИ — ДВОЙНЫЕ УДАРЫ РУК И УСКОРЕННЫЙ МЕГА-ЛАЗЕР!');
+      showStoryRadio('🖥️ СУПЕР-БОСС ИИ «ОРАКУЛ»', '#FF1744', 'ФАЗА 2: ЯРОСТЬ! ДВОЙНЫЕ УДАРЫ РУК, УСКОРЕННЫЙ МЕГА-ЛАЗЕР И ЭЛИТНЫЕ ПОДКРЕПЛЕНИЯ!');
       spawnExplosion(new THREE.Vector3(bossPos.x, bossPos.y + 8, bossPos.z + 2), 0xff1744, 28);
       camShake = Math.min(0.045, camShake + 0.025);
       playTone(130, 0.35, 'sawtooth', 0.12);
     }
+    if (!oc.phase3 && hpRatio <= 0.30) {
+      oc.phase3 = true;
+      oc.shieldMaxHp = 2600;
+      oc.shieldHp = 2600;
+      oc.spawnCooldown = 0.3;
+      if (en.shieldMesh) en.shieldMesh.visible = true;
+      if (od && od.glowMagMat) od.glowMagMat.color.setHex(0xff1744);
+      showStoryRadio('🖥️ СУПЕР-БОСС ИИ «ОРАКУЛ»', '#FF1744', 'ФАЗА 3: ОМЕГА-ПЕРЕГРУЗКА! АКТИВИРОВАН ЭНЕРГОЩИТ ЯДРА И ТРОЙНЫЕ СЕЙСМО-УДАРЫ!');
+      spawnExplosion(new THREE.Vector3(bossPos.x, bossPos.y + 8, bossPos.z + 2), 0x00e5ff, 34);
+      spawnOracleShockwave(bossPos.x, 0.2, bossPos.z + 3, 18.0, 0x00e5ff);
+      camShake = Math.min(0.055, camShake + 0.035);
+      playTone(95, 0.45, 'sawtooth', 0.14);
+    }
+
+    if (en.shieldMesh) {
+      en.shieldMesh.visible = oc.shieldHp > 0;
+      if (oc.shieldHp > 0) en.shieldMesh.rotation.y += dt * 1.4;
+    }
 
     // Вращение квантовых колец и пушки
     if (od && od.gyroRings) {
-      const spdMult = oc.phase2 ? 2.0 : 1.0;
+      const spdMult = oc.phase3 ? 2.8 : (oc.phase2 ? 1.9 : 1.0);
       od.gyroRings[0].rotation.x += 0.9 * spdMult * dt; od.gyroRings[0].rotation.y += 1.2 * spdMult * dt;
       od.gyroRings[1].rotation.y -= 1.5 * spdMult * dt; od.gyroRings[1].rotation.z += 0.8 * spdMult * dt;
       od.gyroRings[2].rotation.x -= 0.7 * spdMult * dt; od.gyroRings[2].rotation.z -= 1.1 * spdMult * dt;
@@ -4010,7 +4028,8 @@ function initGame() {
     oc.screenTimer -= dt;
     if (oc.screenTimer <= 0 && od && od.screenCtx) {
       oc.screenTimer = 0.09;
-      const faceMode = (oc.mode === 'laser_charge' || oc.mode === 'laser_fire') ? 'laser'
+      const faceMode = oc.shieldHp > 0 ? 'shield'
+                     : (oc.mode === 'laser_charge' || oc.mode === 'laser_fire') ? 'laser'
                      : (oc.mode === 'slam' || oracleHazards.slams.length > 0) ? 'slam'
                      : (oc.spawnFlashTimer > 0) ? 'spawn' : 'idle';
       drawOracleScreenFace(od.screenCtx, faceMode, hpRatio, clockTime);
@@ -4022,11 +4041,12 @@ function initGame() {
     oc.spawnCooldown -= dt;
     if (oc.spawnCooldown <= 0 && state === 'PLAY' && !inBaseMode) {
       const activeMinions = enemies.filter(x => x.role !== 'boss_oracle').length;
-      if (activeMinions < 6) {
-        oc.spawnCooldown = oc.phase2 ? 12.0 : 15.5;
+      const minionCap = oc.phase3 ? 7 : 6;
+      if (activeMinions < minionCap) {
+        oc.spawnCooldown = oc.phase3 ? 9.0 : (oc.phase2 ? 10.8 : 13.5);
         oc.spawnFlashTimer = 2.0;
-        const pool = oc.phase2 ? ['laser', 'ninja', 'drone', 'heavy'] : ['drone', 'ninja', 'shooter'];
-        const count = oc.phase2 ? 3 : 2;
+        const pool = oc.phase3 ? ['laser', 'ninja', 'heavy', 'drone'] : (oc.phase2 ? ['laser', 'ninja', 'drone', 'heavy'] : ['drone', 'ninja', 'shooter']);
+        const count = oc.phase3 ? 3 : (oc.phase2 ? 3 : 2);
         const spawnSpots = [
           { x: -18, y: 0, z: -26 },
           { x:  18, y: 0, z: -26 },
@@ -4049,9 +4069,35 @@ function initGame() {
       }
     }
 
-    // 2. Главный цикл атак Оракула: ОГРОМНЫЙ ЛАЗЕР <-> УДАР РУКАМИ ПО КАРТЕ
+    // 2. Главный цикл атак Оракула: ОГРОМНЫЙ ЛАЗЕР <-> УДАР РУКАМИ + ВЕЕРНЫЙ ЗАЛП ПЛАЗМЫ
     const emitterPos = new THREE.Vector3(bossPos.x, bossPos.y + 4.4, bossPos.z + 3.2);
     const beamLen = 96.0;
+
+    // Независимый веерный залп плазменных шаров из пушки, когда не идёт мега-лазер
+    oc.barrageCooldown -= dt;
+    if (oc.barrageCooldown <= 0 && state === 'PLAY' && !inBaseMode && oc.mode !== 'laser_fire') {
+      oc.barrageCooldown = oc.phase3 ? 3.2 : (oc.phase2 ? 4.2 : 5.4);
+      const count = oc.phase3 ? 7 : 5;
+      const spreadStep = oc.phase3 ? 0.14 : 0.16;
+      const half = (count - 1) / 2;
+      const targetPt = new THREE.Vector3(playerPos.x, playerPos.y + 1.25, playerPos.z);
+      const baseDir = targetPt.sub(emitterPos).normalize();
+      for (let b = 0; b < count; b++) {
+        const ang = (b - half) * spreadStep;
+        const pDir = baseDir.clone().applyAxisAngle(_yAxis, ang);
+        const pMesh = new THREE.Mesh(projGeo, getProjMat(oc.phase3 ? 0xff1744 : 0xe040fb));
+        pMesh.scale.setScalar(1.45);
+        pMesh.position.copy(emitterPos);
+        scene.add(pMesh);
+        enemyProjectiles.push({
+          mesh: pMesh,
+          vel: pDir.multiplyScalar(oc.phase3 ? 21.0 : 18.0),
+          damage: oc.phase3 ? 24 : (oc.phase2 ? 20 : 16),
+          life: 4.5
+        });
+      }
+      playTone(300, 0.12, 'sawtooth', 0.08);
+    }
 
     if (oc.mode === 'idle') {
       // Покачивание рук в ожидании
@@ -4070,8 +4116,8 @@ function initGame() {
         // Чередуем Огромный Лазер и Удар Руками, чтобы игрок видел обе механики постоянно
         if (oc.cycleCount % 2 === 1) {
           oc.mode = 'laser_charge';
-          oc.modeTimer = oc.phase2 ? 1.85 : 2.25;
-          oc.lockTimeLeft = 0.85;
+          oc.modeTimer = oc.phase3 ? 1.55 : (oc.phase2 ? 1.75 : 2.05);
+          oc.lockTimeLeft = oc.phase3 ? 0.65 : 0.78;
           oc.laserAngle = Math.atan2(playerPos.x - emitterPos.x, playerPos.z - emitterPos.z);
 
           // Красная полоса зоны поражения на полу (ширина 5.8м, длина 96м)
@@ -4092,7 +4138,7 @@ function initGame() {
           setTimeout(() => playTone(520, 0.25, 'sawtooth', 0.09), 220);
         } else {
           oc.mode = 'slam';
-          oc.slamsLeft = oc.phase2 ? 2 : 1;
+          oc.slamsLeft = oc.phase3 ? 3 : (oc.phase2 ? 2 : 1);
           oc.nextSlamDelay = 0;
           oc.slamSide = (oc.cycleCount % 4 === 0) ? -1 : 1;
         }
@@ -4179,8 +4225,8 @@ function initGame() {
       if (oc.laserTickTimer <= 0 && state === 'PLAY' && !inBaseMode) {
         const dSeg = pointToSegmentDist3D(playerPos.x, 1.5, playerPos.z, emitterPos.x, 1.5, emitterPos.z, endX, 1.5, endZ);
         if (dSeg < 3.15 && playerPos.y < 6.5) {
-          oc.laserTickTimer = 0.24;
-          const dmg = applyIncomingDamage(20);
+          oc.laserTickTimer = 0.22;
+          const dmg = applyIncomingDamage(oc.phase3 ? 30 : (oc.phase2 ? 26 : 22));
           if (dmg > 0) {
             hp -= dmg;
             damageFlashTimer = 0.38;
@@ -4197,7 +4243,7 @@ function initGame() {
         if (oracleHazards.laserBeamGroup) { scene.remove(oracleHazards.laserBeamGroup); oracleHazards.laserBeamGroup = null; }
         if (oracleHazards.laserWarnMesh) { scene.remove(oracleHazards.laserWarnMesh); oracleHazards.laserWarnMesh = null; }
         oc.mode = 'idle';
-        oc.attackTimer = oc.phase2 ? 2.1 : 2.9;
+        oc.attackTimer = oc.phase3 ? 1.45 : (oc.phase2 ? 1.85 : 2.4);
       }
     } else if (oc.mode === 'slam') {
       oc.nextSlamDelay -= dt;
@@ -4205,11 +4251,11 @@ function initGame() {
         startOracleHandSlam(en, oc.slamSide);
         oc.slamSide = -oc.slamSide;
         oc.slamsLeft -= 1;
-        oc.nextSlamDelay = 0.85;
+        oc.nextSlamDelay = oc.phase3 ? 0.65 : 0.8;
       }
       if (oc.slamsLeft <= 0 && oracleHazards.slams.length === 0) {
         oc.mode = 'idle';
-        oc.attackTimer = oc.phase2 ? 2.0 : 2.8;
+        oc.attackTimer = oc.phase3 ? 1.4 : (oc.phase2 ? 1.75 : 2.3);
       }
     }
 
@@ -4257,7 +4303,7 @@ function initGame() {
             if (state === 'PLAY' && !inBaseMode) {
               const distXZ = Math.hypot(playerPos.x - sl.x, playerPos.z - sl.z);
               if (distXZ <= sl.radius && Math.abs(playerPos.y - sl.y) < 3.4) {
-                const dmg = applyIncomingDamage(42);
+                const dmg = applyIncomingDamage(oc.phase3 ? 54 : (oc.phase2 ? 48 : 44));
                 if (dmg > 0) {
                   hp -= dmg;
                   playerVelY = 6.4;
@@ -4337,24 +4383,27 @@ function initGame() {
     }
     const hpCur = Math.max(0, Math.ceil(boss.hp));
     const hpMax = Math.max(1, boss.maxHp);
+    const shCur = Math.max(0, Math.ceil(boss.oracle.shieldHp || 0));
     const hasSlam = oracleHazards.slams.some(s => s.phase === 'telegraph' || s.phase === 'plunge');
     const warnState = boss.oracle.mode === 'laser_charge' ? 1
                     : boss.oracle.mode === 'laser_fire' ? 2
                     : hasSlam ? 3
+                    : shCur > 0 ? 5
                     : boss.oracle.spawnFlashTimer > 0 ? 4 : 0;
-    const key = `${hpCur}_${boss.oracle.phase2 ? 1 : 0}_${warnState}`;
+    const phaseNum = boss.oracle.phase3 ? 3 : (boss.oracle.phase2 ? 2 : 1);
+    const key = `${hpCur}_${shCur}_${phaseNum}_${warnState}`;
     if (key === _lastOracleKey) return;
     _lastOracleKey = key;
 
     hud.classList.add('show');
     const pct = clamp((hpCur / hpMax) * 100, 0, 100);
-    document.getElementById('oracle-hp-val').textContent = `${hpCur} / ${hpMax}`;
+    document.getElementById('oracle-hp-val').textContent = shCur > 0 ? `🛡️ ${shCur} | ${hpCur}/${hpMax}` : `${hpCur} / ${hpMax}`;
     document.getElementById('oracle-hp-fill').style.width = `${pct}%`;
 
     const phaseEl = document.getElementById('oracle-phase-tag');
     if (phaseEl) {
-      phaseEl.textContent = boss.oracle.phase2 ? '🔥 ФАЗА 2: ЯРОСТЬ' : 'ФАЗА 1';
-      phaseEl.style.color = boss.oracle.phase2 ? '#FF9100' : '#EA80FC';
+      phaseEl.textContent = phaseNum === 3 ? '☠️ ФАЗА 3: ОМЕГА' : (phaseNum === 2 ? '🔥 ФАЗА 2: ЯРОСТЬ' : 'ФАЗА 1');
+      phaseEl.style.color = phaseNum === 3 ? '#FF1744' : (phaseNum === 2 ? '#FF9100' : '#EA80FC');
     }
 
     const warnEl = document.getElementById('oracle-warn-line');
@@ -4363,8 +4412,9 @@ function initGame() {
       warnEl.textContent = warnState === 1 ? '⚠️ ЗАРЯДКА ОГРОМНОГО ЛАЗЕРА! УБЕГИ ИЗ КРАСНОЙ ПОЛОСЫ!'
                          : warnState === 2 ? '🔥 МЕГА-ЛАЗЕР ОРАКУЛА! НЕ ВХОДИ В ЛУЧ!'
                          : warnState === 3 ? '✊ УДАР ГИГАНТСКОЙ РУКОЙ! ВЫБЕГИ ИЗ КРАСНОГО КРУГА!'
+                         : warnState === 5 ? `🛡️ ЭНЕРГОЩИТ ОРАКУЛА (${shCur} HP)! Пробей щит или нажми ⚡ ЭМИ!`
                          : warnState === 4 ? '🤖 ОРАКУЛ ВЫЗЫВАЕТ ПОДМОГУ!'
-                         : '🎯 Стреляй в центральный монитор-глаз «ОРАКУЛА» (крит ×1.5)!';
+                         : '🎯 Стреляй в монитор-глаз «ОРАКУЛА» (крит ×1.5 • корпус гасит 40% урона)!';
     }
   }
 
@@ -4638,10 +4688,10 @@ function initGame() {
     const hpScale = getEnemyHpScale(wave);
     const squadMult = squadSize >= 3 ? 0.72 : (squadSize === 2 ? 0.85 : 1.0);
     const maxHp = Math.round(
-      role === 'boss_oracle' ? 3800 :
-      role === 'boss'       ? (410 * hpScale * squadMult) :
-      role === 'boss_drone' ? (390 * hpScale * squadMult) :
-      role === 'boss_melee' ? (350 * hpScale * squadMult) :
+      role === 'boss_oracle' ? 12000 :
+      role === 'boss'       ? (1050 * hpScale * squadMult) :
+      role === 'boss_drone' ? (960 * hpScale * squadMult) :
+      role === 'boss_melee' ? (920 * hpScale * squadMult) :
       role === 'heavy'      ? (145 * hpScale) :
       role === 'laser'      ? (115 * hpScale) :
       role === 'sniper'     ? (62  * hpScale) :
@@ -4652,10 +4702,10 @@ function initGame() {
     );
 
     const baseSpd = role === 'ninja'      ? 6.15
-                  : role === 'boss_melee' ? 5.95
+                  : role === 'boss_melee' ? 6.30
                   : role === 'drone'      ? 5.65
-                  : role === 'boss_drone' ? 3.25
-                  : role === 'boss'       ? 2.65
+                  : role === 'boss_drone' ? 3.65
+                  : role === 'boss'       ? 2.95
                   : role === 'laser'      ? 2.55
                   : role === 'sniper'     ? 2.4
                   : role === 'heavy'      ? 2.85
@@ -4674,24 +4724,28 @@ function initGame() {
       oracleData: model.oracleData || null,
       oracle: role === 'boss_oracle' ? {
         phase2: false,
+        phase3: false,
+        shieldHp: 0,
+        shieldMaxHp: 0,
+        barrageCooldown: 3.8,
         mode: 'idle',
-        attackTimer: 2.2,
+        attackTimer: 1.9,
         modeTimer: 0,
-        lockTimeLeft: 0.85,
+        lockTimeLeft: 0.78,
         laserAngle: 0,
         laserTickTimer: 0,
         slamsLeft: 0,
         nextSlamDelay: 0,
         slamSide: -1,
-        spawnCooldown: 7.5,
+        spawnCooldown: 6.5,
         spawnFlashTimer: 0,
         screenTimer: 0,
         cycleCount: 0
       } : null,
       hoverPhase: Math.random() * Math.PI * 2,
-      spawnDroneCooldown: role === 'boss_drone' ? 2.8 : 0,
-      shieldMaxHp: role === 'boss_melee' ? Math.round(maxHp * 5) : 0,
-      shieldHp: role === 'boss_melee' ? Math.round(maxHp * 5) : 0,
+      spawnDroneCooldown: role === 'boss_drone' ? 2.4 : 0,
+      shieldMaxHp: role === 'boss_melee' ? Math.round(maxHp * 3.5) : 0,
+      shieldHp: role === 'boss_melee' ? Math.round(maxHp * 3.5) : 0,
       shieldBreakTimer: 0,
       speed: baseSpd + Math.min((wave - 1) * 0.15, (role === 'boss_melee' || role === 'ninja' || role === 'drone') ? 2.1 : 1.7),
       attackCooldown: role === 'laser' ? (2.2 + Math.random() * 1.2) : (role === 'sniper' ? (1.8 + Math.random() * 1.0) : (role === 'drone' ? (0.8 + Math.random() * 0.5) : (0.9 + Math.random() * 0.6))),
@@ -4822,10 +4876,10 @@ function initGame() {
     mesh.position.copy(start); scene.add(mesh);
 
     const dmgScale = getEnemyDmgScale(wave);
-    const baseDmg = en.role === 'drone' ? 4
-                  : en.role === 'boss_drone' ? 10
-                  : en.role === 'boss' ? 17 : 11;
-    const projSpd = en.role === 'drone' ? 14.5 : (en.isBoss ? 15.5 : 13.0);
+    const baseDmg = en.role === 'drone' ? 5
+                  : en.role === 'boss_drone' ? 13
+                  : en.role === 'boss' ? 21 : 11;
+    const projSpd = en.role === 'drone' ? 15.0 : (en.isBoss ? 18.5 : 13.0);
     enemyProjectiles.push({
       mesh, vel: dir.multiplyScalar(projSpd),
       damage: Math.max(2, Math.round(baseDmg * dmgScale)), life: 3.8
@@ -5871,32 +5925,43 @@ function initGame() {
           spawnTracer(muzzleWorld, bestHit.point, w.color);
         }
         const en = bestHit.enemy;
-        const headMult = bestHit.isHeadshot ? (en.role === 'boss_oracle' ? Math.max(1.5, w.headshotMult || 1.5) : (w.headshotMult || 1.2)) : 1.0;
+        const headMult = bestHit.isHeadshot
+          ? (en.role === 'boss_oracle' ? (w.headshotMult ? 1.9 : 1.5) : (w.headshotMult || 1.2))
+          : (en.role === 'boss_oracle' ? 0.60 : 1.0);
         if (bestHit.isHeadshot) {
           landedCrit = true;
           spawnExplosion(bestHit.point, 0xffd740, w.headshotMult ? 10 : 5);
         }
         const finalDmg = dmgPerPellet * headMult;
-        if (en.role === 'boss_melee') {
+        if (en.role === 'boss_oracle' && en.oracle && en.oracle.shieldHp > 0) {
+          en.oracle.shieldHp = Math.max(0, en.oracle.shieldHp - finalDmg);
+          spawnExplosion(bestHit.point, 0x00e5ff, 4);
+          if (en.oracle.shieldHp <= 0) {
+            if (en.shieldMesh) en.shieldMesh.visible = false;
+            spawnExplosion(bestHit.point, 0xffd740, 24);
+            playTone(200, 0.28, 'sawtooth', 0.12);
+            showStoryRadio('📡 СВЯЗНОЙ «ВЕКТОР-7»', '#00E676', 'Энергощит «ОРАКУЛА» пробит! Добивай его прямо в монитор-глаз!');
+          }
+        } else if (en.role === 'boss_melee') {
           if (en.stunTimer > 0) {
             // Оглушённый босс получает повышенный урон напрямую по здоровью
-            en.hp -= finalDmg * 1.5;
+            en.hp -= finalDmg * 1.25;
             en.hitFlash = 0.1;
           } else if (en.shieldHp > 0 && en.shieldBreakTimer <= 0) {
-            // Пока щит цел — весь урон идёт в щит (5× HP босса)
+            // Пока щит цел — весь урон идёт в щит
             en.shieldHp = Math.max(0, en.shieldHp - finalDmg);
             spawnExplosion(bestHit.point, 0xff1744, 3);
             if (en.shieldHp <= 0) {
-              // Щит сломан на 4 секунды!
-              en.shieldBreakTimer = 4.0;
+              // Щит сломан на 3 секунды!
+              en.shieldBreakTimer = 3.0;
               if (en.shieldMesh) en.shieldMesh.visible = false;
               spawnExplosion(bestHit.point, 0xffd740, 18);
               playTone(210, 0.22, 'sawtooth', 0.11);
               vibrate([40, 20, 40]);
             }
           } else {
-            // Щит сломан (4 сек) — босс полностью уязвим!
-            en.hp -= finalDmg * 1.25;
+            // Щит сломан (3 сек) — босс уязвим!
+            en.hp -= finalDmg * 1.15;
             en.hitFlash = 0.1;
           }
         } else {
@@ -5967,8 +6032,16 @@ function initGame() {
       const dirDot = dist > 0.01 ? ((dx * forward.x + dz * forward.z) / Math.hypot(dx, dz || 1)) : 1;
 
       // Оглушает всех вокруг в радиусе 15 м и в широком секторе спереди до 24 м
-      if (dist <= 15.0 || (dist <= 24.0 && dirDot > 0.35)) {
-        const dur = en.role === 'boss_melee' ? 5.0 : (en.role === 'boss' ? 3.4 : 4.0);
+      if (en.role === 'boss_oracle' && en.oracle && en.oracle.shieldHp > 0 && dist <= 46.0) {
+        en.oracle.shieldHp = Math.max(0, en.oracle.shieldHp - 950);
+        stunnedCount++;
+        spawnExplosion(new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + 6.5, en.mesh.position.z + 2.5), 0x00e5ff, 18);
+        if (en.oracle.shieldHp <= 0 && en.shieldMesh) {
+          en.shieldMesh.visible = false;
+          showStoryRadio('📡 СВЯЗНОЙ «ВЕКТОР-7»', '#00E676', 'ЭМИ-импульс сорвал энергощит «ОРАКУЛА»! Бей по глазу!');
+        }
+      } else if (dist <= 15.0 || (dist <= 24.0 && dirDot > 0.35)) {
+        const dur = en.role === 'boss_melee' ? 3.5 : (en.isBoss ? 2.6 : 4.0);
         en.stunTimer = Math.max(en.stunTimer, dur);
         stunnedCount++;
         const ePos = new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + en.centerOffsetY, en.mesh.position.z);
@@ -10561,7 +10634,7 @@ function initGame() {
             en.burnTick += dt;
             if (en.burnTick >= 0.45) {
               en.burnTick = 0;
-              en.hp -= 4.5 * getDamageMult();
+              const bMult = en.role === 'boss_oracle' ? 0.35 : (en.isBoss ? 0.5 : 1.0); en.hp -= 4.5 * getDamageMult() * bMult;
               updateEnemyHpBar(en);
               const fPos = new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + en.centerOffsetY, en.mesh.position.z);
               spawnExplosion(fPos, 0xff6d00, 2);
@@ -10575,7 +10648,7 @@ function initGame() {
             en.poisonFlash = 0.15;
             if (en.poisonDotTick >= 0.5) {
               en.poisonDotTick = 0;
-              en.hp -= 4.0 * getDamageMult();
+              const pMult = en.role === 'boss_oracle' ? 0.35 : (en.isBoss ? 0.5 : 1.0); en.hp -= 4.0 * getDamageMult() * pMult;
               updateEnemyHpBar(en);
               const pPos = new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + en.centerOffsetY, en.mesh.position.z);
               spawnExplosion(pPos, 0x39ff14, 2);
@@ -10720,9 +10793,11 @@ function initGame() {
               en.attackCooldown -= dt;
               if (en.attackCooldown <= 0 && canSeeFly && dist3D < 42) {
                 if (en.role === 'boss_drone') {
-                  en.attackCooldown = 2.0;
-                  fireEnemyProjectile(en, -0.09);
-                  fireEnemyProjectile(en, 0.09);
+                  const droneRage = en.hp < en.maxHp * 0.5;
+                  en.attackCooldown = droneRage ? 1.25 : 1.55;
+                  fireEnemyProjectile(en, -0.11);
+                  fireEnemyProjectile(en, 0);
+                  fireEnemyProjectile(en, 0.11);
                 } else {
                   en.attackCooldown = 1.25 + Math.random() * 0.45;
                   fireEnemyProjectile(en, (Math.random() - 0.5) * 0.06);
@@ -10732,16 +10807,20 @@ function initGame() {
               if (en.role === 'boss_drone') {
                 en.spawnDroneCooldown -= dt;
                 if (en.spawnDroneCooldown <= 0) {
-                  en.spawnDroneCooldown = 4.6;
+                  const droneRage = en.hp < en.maxHp * 0.5;
+                  en.spawnDroneCooldown = droneRage ? 3.1 : 3.6;
                   const activeMiniDrones = enemies.filter(e => e.role === 'drone').length;
-                  if (activeMiniDrones < 6 && enemies.length < 16) {
-                    const spawnPt = new THREE.Vector3(
-                      en.mesh.position.x + (Math.random() - 0.5) * 1.2,
-                      Math.max(1.8, en.mesh.position.y - 1.3),
-                      en.mesh.position.z + (Math.random() - 0.5) * 1.2
-                    );
-                    spawnEnemy('drone', 1, spawnPt, true);
-                    spawnExplosion(spawnPt, 0x18ffff, 10);
+                  const spawnBatch = droneRage ? 2 : 1;
+                  if (activeMiniDrones < 8 && enemies.length < 18) {
+                    for (let db = 0; db < spawnBatch; db++) {
+                      const spawnPt = new THREE.Vector3(
+                        en.mesh.position.x + (Math.random() - 0.5) * 1.8,
+                        Math.max(1.8, en.mesh.position.y - 1.3),
+                        en.mesh.position.z + (Math.random() - 0.5) * 1.8
+                      );
+                      spawnEnemy('drone', 1, spawnPt, true);
+                      spawnExplosion(spawnPt, 0x18ffff, 8);
+                    }
                     playTone(520, 0.12, 'triangle', 0.08);
                     setTimeout(() => playTone(760, 0.1, 'sine', 0.07), 70);
                   }
@@ -10835,8 +10914,8 @@ function initGame() {
             } else if (!inBaseMode) {
               en.attackCooldown -= dt;
               if (en.attackCooldown <= 0) {
-                en.attackCooldown = en.role === 'ninja' ? 0.42 : (en.role === 'boss_melee' ? 0.68 : 0.88);
-                const baseMeleeDmg = en.role === 'boss_melee' ? 24 : (en.role === 'heavy' ? 18 : (en.role === 'ninja' ? 8 : 11));
+                en.attackCooldown = en.role === 'ninja' ? 0.42 : (en.role === 'boss_melee' ? 0.56 : 0.88);
+                const baseMeleeDmg = en.role === 'boss_melee' ? 30 : (en.role === 'heavy' ? 18 : (en.role === 'ninja' ? 8 : 11));
                 hp -= applyIncomingDamage(baseMeleeDmg * getEnemyDmgScale(wave));
                 damageFlashTimer = en.role === 'ninja' ? 0.22 : 0.35;
                 camShake = Math.min(0.024, camShake + (en.role === 'ninja' ? 0.008 : 0.014));
@@ -10906,8 +10985,13 @@ function initGame() {
               en.attackCooldown -= dt;
               if (en.attackCooldown <= 0 && canSeePlayer && dist3D < 34) {
                 if (en.role === 'boss') {
-                  en.attackCooldown = 1.65;
-                  fireEnemyProjectile(en, -0.14); fireEnemyProjectile(en, 0); fireEnemyProjectile(en, 0.14);
+                  const bossRage = en.hp < en.maxHp * 0.5;
+                  en.attackCooldown = bossRage ? 1.0 : 1.35;
+                  fireEnemyProjectile(en, -0.22);
+                  fireEnemyProjectile(en, -0.11);
+                  fireEnemyProjectile(en, 0);
+                  fireEnemyProjectile(en, 0.11);
+                  fireEnemyProjectile(en, 0.22);
                 } else {
                   en.attackCooldown = Math.max(1.25, 2.2 - wave * 0.07);
                   fireEnemyProjectile(en, 0);
@@ -10917,7 +11001,8 @@ function initGame() {
           }
 
           if (isWalking) {
-            const spd = fleeingPoison ? en.speed * 1.18 : en.speed;
+            const bossRageSpd = (en.isBoss && en.hp < en.maxHp * 0.5) ? 1.24 : 1.0;
+            const spd = (fleeingPoison ? en.speed * 1.18 : en.speed) * bossRageSpd;
             en.mesh.position.x += moveDirX * spd * dt;
             en.mesh.position.z += moveDirZ * spd * dt;
           }
@@ -11012,6 +11097,7 @@ function initGame() {
           if (en.hitFlash > 0) { en.hitFlash -= dt; en.armorMat.emissive.setHex(0xffffff); }
           else if (en.burnTimer > 0) { en.armorMat.emissive.setHex(0xff5722); }
           else if (en.poisonFlash > 0 || en.poisonDotTimer > 0) { en.poisonFlash = Math.max(0, en.poisonFlash - dt); en.armorMat.emissive.setHex(0x39ff14); }
+          else if (en.isBoss && en.hp < en.maxHp * 0.5) { en.armorMat.emissive.setHex(0x440610); }
           else { en.armorMat.emissive.setHex(0x000000); }
         }
       }
