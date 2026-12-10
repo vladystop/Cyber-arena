@@ -1737,6 +1737,7 @@ const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platfor
     initGame();
   } catch (err) {
     if (noteEl) {
+      noteEl.style.display = 'block';
       noteEl.textContent = 'Ошибка запуска 3D: ' + (err && err.message ? err.message : err);
       noteEl.style.color = '#FF3D57';
     }
@@ -2117,6 +2118,7 @@ function initGame() {
   }
 
   function isBotInSafeBase(en) {
+    if (gameMode !== 'ARENA') return false;
     const p = en.mesh.position;
     return p.x >= BASE_BOUNDS.minX - 0.5 && p.x <= BASE_BOUNDS.maxX + 0.5 &&
            p.z >= BASE_BOUNDS.minZ - 0.5 && p.z <= BASE_BOUNDS.maxZ + 0.5 &&
@@ -2339,6 +2341,46 @@ function initGame() {
   let TOWERS = [...defaultTowers];
   let baseGateBarrier = null;
 
+  function buildClimbableTower(cx, cz, accentMat) {
+    // Центральная колонна башни (6×6, высота 10.45)
+    addSolidBox(cx - 3.0, cx + 3.0, 0, 10.45, cz - 3.0, cz + 3.0, bldgWallMat);
+    addDecoBox(cx, 3.6, cz, 6.12, 0.14, 6.12, accentMat);
+    addDecoBox(cx, 7.2, cz, 6.12, 0.14, 6.12, accentMat);
+
+    // Пролёт 1 (Юг): с земли (y=0) до площадки 1 (y=3.6)
+    addRamp(cx - 3.0, cx + 3.0, cz + 3.0, cz + 5.6, 'x', cx - 3.0, cx + 3.0, 0, 3.6, rampMat);
+    addSolidBox(cx + 3.0, cx + 5.6, 3.25, 3.6, cz + 3.0, cz + 5.6, bridgeMat, true);
+    // Опора под площадку 1
+    addSolidBox(cx + 4.8, cx + 5.5, 0, 3.25, cz + 4.8, cz + 5.5, bldgTrimMat);
+
+    // Пролёт 2 (Восток): с площадки 1 (y=3.6) до площадки 2 (y=7.2)
+    addRamp(cx + 3.0, cx + 5.6, cz - 3.0, cz + 3.0, 'z', cz + 3.0, cz - 3.0, 3.6, 7.2, rampMat);
+    addSolidBox(cx + 3.0, cx + 5.6, 6.85, 7.2, cz - 5.6, cz - 3.0, bridgeMat, true);
+    // Опора под площадку 2
+    addSolidBox(cx + 4.8, cx + 5.5, 0, 6.85, cz - 5.5, cz - 4.8, bldgTrimMat);
+
+    // Пролёт 3 (Север): с площадки 2 (y=7.2) до вершины башни (y=10.8)
+    addRamp(cx - 3.0, cx + 3.0, cz - 5.6, cz - 3.0, 'x', cx + 3.0, cx - 3.0, 7.2, 10.8, rampMat);
+
+    // Верхняя смотровая площадка (y=10.8) — две непересекающиеся плиты без Z-fighting
+    addSolidBox(cx - 5.6, cx - 3.0, 10.45, 10.8, cz - 5.6, cz - 3.0, bridgeMat, true);
+    addSolidBox(cx - 5.6, cx + 3.0, 10.45, 10.8, cz - 3.0, cz + 3.0, bridgeMat, true);
+    // Опора под северо-западный угол вершины
+    addSolidBox(cx - 5.5, cx - 4.8, 0, 10.45, cz - 5.5, cz - 4.8, bldgTrimMat);
+    addSolidBox(cx - 5.5, cx - 4.8, 0, 10.45, cz + 2.2, cz + 2.9, bldgTrimMat);
+
+    // Невысокие защитные бортики на вершине башни (чтобы не упасть и можно было стрелять сверху)
+    addSolidBox(cx - 5.6, cx - 5.3, 10.8, 11.65, cz - 5.6, cz + 3.0, bldgTrimMat);
+    addSolidBox(cx - 5.3, cx + 3.0, 10.8, 11.65, cz + 2.7, cz + 3.0, bldgTrimMat);
+    addSolidBox(cx + 2.7, cx + 3.0, 10.8, 11.65, cz - 3.0, cz + 2.7, bldgTrimMat);
+    addSolidBox(cx - 5.3, cx - 3.0, 10.8, 11.65, cz - 5.6, cz - 5.3, bldgTrimMat);
+
+    // Неоновый маяк на вершине башни
+    addDecoBox(cx - 1.3, 11.72, cz + 2.85, 8.6, 0.12, 0.12, accentMat);
+    addDecoBox(cx - 5.45, 11.72, cz - 1.3, 0.12, 0.12, 8.6, accentMat);
+  }
+
+
   function buildArenaMap() {
     if (activeMapId === 0 && worldMeshes.length > 0) return;
     clearAllWorldGeometry();
@@ -2384,7 +2426,7 @@ function initGame() {
     new THREE.MeshBasicMaterial({ color: 0xff3d57, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
   );
   baseGateBarrier.position.set(0, 1.55, 47.85);
-  baseGateBarrier.visible = false;
+  if (baseGateBarrier) baseGateBarrier.visible = false;
   scene.add(baseGateBarrier); arenaDecoMeshes.push(baseGateBarrier);
 
   [-3.35, 3.35].forEach(gx => {
@@ -2510,51 +2552,10 @@ function initGame() {
   // 7. Две высокие снайперские башни (высота 10.8 м), на которые можно забраться по спиральным пандусам!
 
 
-  function buildClimbableTower(cx, cz, accentMat) {
-    // Центральная колонна башни (6×6, высота 10.45)
-    addSolidBox(cx - 3.0, cx + 3.0, 0, 10.45, cz - 3.0, cz + 3.0, bldgWallMat);
-    addDecoBox(cx, 3.6, cz, 6.12, 0.14, 6.12, accentMat);
-    addDecoBox(cx, 7.2, cz, 6.12, 0.14, 6.12, accentMat);
-
-    // Пролёт 1 (Юг): с земли (y=0) до площадки 1 (y=3.6)
-    addRamp(cx - 3.0, cx + 3.0, cz + 3.0, cz + 5.6, 'x', cx - 3.0, cx + 3.0, 0, 3.6, rampMat);
-    addSolidBox(cx + 3.0, cx + 5.6, 3.25, 3.6, cz + 3.0, cz + 5.6, bridgeMat, true);
-    // Опора под площадку 1
-    addSolidBox(cx + 4.8, cx + 5.5, 0, 3.25, cz + 4.8, cz + 5.5, bldgTrimMat);
-
-    // Пролёт 2 (Восток): с площадки 1 (y=3.6) до площадки 2 (y=7.2)
-    addRamp(cx + 3.0, cx + 5.6, cz - 3.0, cz + 3.0, 'z', cz + 3.0, cz - 3.0, 3.6, 7.2, rampMat);
-    addSolidBox(cx + 3.0, cx + 5.6, 6.85, 7.2, cz - 5.6, cz - 3.0, bridgeMat, true);
-    // Опора под площадку 2
-    addSolidBox(cx + 4.8, cx + 5.5, 0, 6.85, cz - 5.5, cz - 4.8, bldgTrimMat);
-
-    // Пролёт 3 (Север): с площадки 2 (y=7.2) до вершины башни (y=10.8)
-    addRamp(cx - 3.0, cx + 3.0, cz - 5.6, cz - 3.0, 'x', cx + 3.0, cx - 3.0, 7.2, 10.8, rampMat);
-
-    // Верхняя смотровая площадка (y=10.8) — две непересекающиеся плиты без Z-fighting
-    addSolidBox(cx - 5.6, cx - 3.0, 10.45, 10.8, cz - 5.6, cz - 3.0, bridgeMat, true);
-    addSolidBox(cx - 5.6, cx + 3.0, 10.45, 10.8, cz - 3.0, cz + 3.0, bridgeMat, true);
-    // Опора под северо-западный угол вершины
-    addSolidBox(cx - 5.5, cx - 4.8, 0, 10.45, cz - 5.5, cz - 4.8, bldgTrimMat);
-    addSolidBox(cx - 5.5, cx - 4.8, 0, 10.45, cz + 2.2, cz + 2.9, bldgTrimMat);
-
-    // Невысокие защитные бортики на вершине башни (чтобы не упасть и можно было стрелять сверху)
-    addSolidBox(cx - 5.6, cx - 5.3, 10.8, 11.65, cz - 5.6, cz + 3.0, bldgTrimMat);
-    addSolidBox(cx - 5.3, cx + 3.0, 10.8, 11.65, cz + 2.7, cz + 3.0, bldgTrimMat);
-    addSolidBox(cx + 2.7, cx + 3.0, 10.8, 11.65, cz - 3.0, cz + 2.7, bldgTrimMat);
-    addSolidBox(cx - 5.3, cx - 3.0, 10.8, 11.65, cz - 5.6, cz - 5.3, bldgTrimMat);
-
-    // Неоновый маяк на вершине башни
-    addDecoBox(cx - 1.3, 11.72, cz + 2.85, 8.6, 0.12, 0.12, accentMat);
-    addDecoBox(cx - 5.45, 11.72, cz - 1.3, 0.12, 0.12, 8.6, accentMat);
-  }
-
   TOWERS.forEach(t => buildClimbableTower(t.cx, t.cz, t.accent));
     bakeGroundNavGrid();
     computeFlowField(centerFlowDist, [{ x: 0, z: 0 }, { x: 0, z: 4 }, { x: 0, z: -4 }], false);
   }
-
-  buildArenaMap();
 
 
   // ===================== 3D ФИЗИКА И КОЛЛИЗИИ =====================
@@ -2852,7 +2853,7 @@ function initGame() {
     }
   }
 
-  computeFlowField(centerFlowDist, [{ x: 0, z: 0 }, { x: 0, z: 4 }, { x: 0, z: -4 }], false);
+  buildArenaMap();
   let flowUpdateTimer = 0;
 
   function sampleFlowDirection(distArr, wx, wz, allowPit = false, avoidGas = false) {
@@ -2886,9 +2887,9 @@ function initGame() {
     if (playerPos.y < -1.4) {
       targets = [{ x: 0, z: -15 }, { x: 0, z: 15 }];
       allowPit = true;
-    } else if (playerPos.y > 4.2) {
+    } else if (playerPos.y > 4.2 && TOWERS.length > 0) {
       // Игрок на одной из высоких башен — ведём ботов к входу на её пандус
-      const t = Math.hypot(playerPos.x - TOWERS[0].cx, playerPos.z - TOWERS[0].cz) < 15 ? TOWERS[0] : TOWERS[1];
+      const t = (TOWERS.length === 1 || Math.hypot(playerPos.x - TOWERS[0].cx, playerPos.z - TOWERS[0].cz) < 15) ? TOWERS[0] : TOWERS[1];
       targets = [{ x: t.cx - 4.5, z: t.cz + 4.3 }, { x: t.cx, z: t.cz + 7.5 }];
     } else if (playerPos.y > 1.8) {
       targets = [{ x: -15, z: 0 }, { x: 15, z: 0 }];
@@ -3691,14 +3692,38 @@ function initGame() {
 
     const scale = 1.45, sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
 
-    // Отображение безопасной базы на радаре (зелёный прямоугольник)
-    const bDx = 0 - playerPos.x, bDz = 53 - playerPos.z;
-    const bRx = bDx * cosY - bDz * sinY, bRz = bDx * sinY + bDz * cosY;
-    rCtx.fillStyle = 'rgba(0, 230, 118, 0.22)';
-    rCtx.strokeStyle = '#00E676';
-    rCtx.lineWidth = 1.5;
-    rCtx.fillRect(cx + (bRx - 7.5) * scale, cy + (bRz - 5) * scale, 15 * scale, 10 * scale);
-    rCtx.strokeRect(cx + (bRx - 7.5) * scale, cy + (bRz - 5) * scale, 15 * scale, 10 * scale);
+    // Отображение безопасной базы на радаре (только в режиме Арены)
+    if (gameMode === 'ARENA') {
+      const bDx = 0 - playerPos.x, bDz = 53 - playerPos.z;
+      const bRx = bDx * cosY - bDz * sinY, bRz = bDx * sinY + bDz * cosY;
+      rCtx.fillStyle = 'rgba(0, 230, 118, 0.22)';
+      rCtx.strokeStyle = '#00E676';
+      rCtx.lineWidth = 1.5;
+      rCtx.fillRect(cx + (bRx - 7.5) * scale, cy + (bRz - 5) * scale, 15 * scale, 10 * scale);
+      rCtx.strokeRect(cx + (bRx - 7.5) * scale, cy + (bRz - 5) * scale, 15 * scale, 10 * scale);
+    } else if (gameMode === 'STORY') {
+      // Капсулы снаряжения на радаре (голубые/золотые ромбы)
+      for (const lo of storyLootObjects) {
+        if (lo.collected) continue;
+        const lDx = lo.cfg.x - playerPos.x, lDz = lo.cfg.z - playerPos.z;
+        const lRx = lDx * cosY - lDz * sinY, lRz = lDx * sinY + lDz * cosY;
+        let lx = cx + lRx * scale, ly = cy + lRz * scale;
+        const ld = Math.hypot(lx - cx, ly - cy);
+        if (ld > r - 6) { lx = cx + ((lx - cx) / ld) * (r - 6); ly = cy + ((ly - cy) / ld) * (r - 6); }
+        rCtx.fillStyle = lo.cfg.kind === 'super_armor_random' ? '#FFD740' : '#00E5FF';
+        rCtx.fillRect(lx - 4, ly - 4, 8, 8);
+      }
+      // Терминалы на радаре (жёлтые / зелёные круги)
+      for (const tm of storyTerminalObjects) {
+        const tDx = tm.cfg.x - playerPos.x, tDz = tm.cfg.z - playerPos.z;
+        const tRx = tDx * cosY - tDz * sinY, tRz = tDx * sinY + tDz * cosY;
+        let tx = cx + tRx * scale, ty = cy + tRz * scale;
+        const td = Math.hypot(tx - cx, ty - cy);
+        if (td > r - 6) { tx = cx + ((tx - cx) / td) * (r - 6); ty = cy + ((ty - cy) / td) * (r - 6); }
+        rCtx.fillStyle = tm.activated ? '#00E676' : '#FFD740';
+        rCtx.beginPath(); rCtx.arc(tx, ty, 4.8, 0, Math.PI * 2); rCtx.fill();
+      }
+    }
 
     // Две высокие башни на радаре
     for (const tw of TOWERS) {
@@ -4426,7 +4451,7 @@ function initGame() {
     if (e.code === 'KeyP' && !e.repeat) {
       if (state === 'PLAY') {
         resetAllKeys();
-        document.getElementById('settings-weapon-val').textContent = WEAPONS[curWeaponKey].name;
+        document.getElementById('settings-weapon-val').textContent = (curWeaponKey && WEAPONS[curWeaponKey]) ? WEAPONS[curWeaponKey].name : '✊ Без оружия';
         showScreen('SETTINGS');
       } else if (state === 'SETTINGS') {
         showScreen('PLAY');
@@ -4965,9 +4990,10 @@ function initGame() {
       }
     }
 
-    // Раскрашиваем 3D-фигурку оперативника под надетую броню
+    // Раскрашиваем 3D-фигурку оперативника под надетую броню (Арена или Сюжет)
+    const activeEqForView = getActiveEquipment();
     if (invPlayerRig && invPlayerRig.mats) {
-      const eq = saveData.equipment;
+      const eq = activeEqForView;
       invPlayerRig.mats.helmet.color.setHex(eq.helmet ? (eq.helmet.hex || 0xdbe7f5) : 0xdbe7f5);
       invPlayerRig.mats.chest.color.setHex(eq.chest ? (eq.chest.hex || 0xdbe7f5) : 0xdbe7f5);
       invPlayerRig.mats.legs.color.setHex(eq.legs ? (eq.legs.hex || 0xdbe7f5) : 0xdbe7f5);
@@ -4983,7 +5009,7 @@ function initGame() {
     if (armorWrap) {
       armorWrap.innerHTML = '';
       ARMOR_SLOTS_META.forEach(meta => {
-        const equipped = saveData.equipment[meta.key];
+        const equipped = activeEqForView[meta.key];
         const isSel = selectedInvRef && selectedInvRef.source === 'equip' && selectedInvRef.slotKey === meta.key;
         const el = document.createElement('div');
         el.className = 'equip-slot' + (equipped ? ' filled' : '') + (isSel ? ' selected' : '');
@@ -4992,6 +5018,14 @@ function initGame() {
         el.innerHTML = `<span class="equip-slot-icon">${equipped ? (equipped.icon || meta.icon) : meta.icon}</span><span class="equip-slot-lbl">${equipped ? (equipped.shortName || equipped.name) : meta.label}</span>`;
         el.onclick = () => {
           if (equipped) {
+            if (gameMode === 'STORY') {
+              if (emptyNote) {
+                emptyNote.style.display = 'block';
+                emptyNote.textContent = `Сюжетная экипировка: ${equipped.name} (+${equipped.hpBonus || 0} HP, +${Math.round((equipped.defBonus || 0) * 100)}% защ.)`;
+              }
+              playTone(420, 0.05, 'sine', 0.04);
+              return;
+            }
             selectedInvRef = { source: 'equip', slotKey: meta.key };
             playTone(420, 0.05, 'sine', 0.04);
             renderInventory();
@@ -5011,7 +5045,7 @@ function initGame() {
     if (modWrap) {
       modWrap.innerHTML = '';
       MOD_SLOTS_META.forEach(meta => {
-        const equipped = saveData.equipment[meta.key];
+        const equipped = activeEqForView[meta.key];
         const el = document.createElement('div');
         el.className = 'equip-slot mod-slot' + (equipped ? ' filled' : '');
         el.title = equipped ? `${equipped.name} (нажми чтобы снять)` : `${meta.label} (пусто)`;
@@ -5510,7 +5544,7 @@ function initGame() {
 
   function triggerCombatStartForCurrentRound() {
     inBaseMode = false;
-    baseGateBarrier.visible = true;
+    if (baseGateBarrier) baseGateBarrier.visible = true;
     showScreen('PLAY');
     if (roundStarted) return;
     roundStarted = true;
@@ -5526,7 +5560,7 @@ function initGame() {
     aimTouchId = null;
     inBaseMode = true;
     roundStarted = false;
-    baseGateBarrier.visible = false;
+    if (baseGateBarrier) baseGateBarrier.visible = false;
     shopReturnScreen = 'PLAY';
 
     // Полное лечение и пополнение патронов на базе
@@ -5998,8 +6032,8 @@ function initGame() {
         { role: 'heavy', x: 12, y: 0, z: -18 },
         { role: 'ninja', x: -18, y: 0, z: 6 },
         { role: 'ninja', x: 18, y: 0, z: 6 },
-        { role: 'sniper', x: -30, y: 7.2, z: -26 },
-        { role: 'sniper', x: 30, y: 7.2, z: -26 },
+        { role: 'sniper', x: -31, y: 10.8, z: -26 },
+        { role: 'sniper', x: 29, y: 10.8, z: -26 },
         { role: 'drone', x: 0, y: 4.0, z: -12 }
       ]
     },
@@ -7086,8 +7120,8 @@ function initGame() {
       const targetEye = isCrouching ? CROUCH_EYE_HEIGHT : EYE_HEIGHT;
       currentEyeHeight = THREE.MathUtils.lerp(currentEyeHeight, targetEye, Math.min(1, dt * 14));
 
-      // После выхода из базы ворота закрыты — обратно зайти нельзя до 5-го уровня
-      if (!inBaseMode && roundStarted) {
+      // После выхода из базы ворота закрыты — обратно зайти нельзя до 5-го уровня (только в режиме Арены)
+      if (gameMode === 'ARENA' && !inBaseMode && roundStarted) {
         if (playerPos.x >= BASE_BOUNDS.minX - 0.6 && playerPos.x <= BASE_BOUNDS.maxX + 0.6 &&
             playerPos.z > BASE_BOUNDS.minZ - 0.7 && Math.abs(playerPos.y) < 2.0) {
           playerPos.z = BASE_BOUNDS.minZ - 0.7;
@@ -7403,8 +7437,8 @@ function initGame() {
             en.mesh.position.x = clamp(en.mesh.position.x + (vx / vLen) * en.speed * dt, -ARENA_HALF + 2.0, ARENA_HALF - 2.0);
             en.mesh.position.z = clamp(en.mesh.position.z + (vz / vLen) * en.speed * dt, -ARENA_HALF + 2.0, ARENA_HALF - 2.0);
 
-            // Не залетаем внутрь безопасной базы
-            if (en.mesh.position.x >= BASE_BOUNDS.minX - 1.2 && en.mesh.position.x <= BASE_BOUNDS.maxX + 1.2 && en.mesh.position.z > BASE_BOUNDS.minZ - 1.5) {
+            // Не залетаем внутрь безопасной базы (только в Арене)
+            if (gameMode === 'ARENA' && en.mesh.position.x >= BASE_BOUNDS.minX - 1.2 && en.mesh.position.x <= BASE_BOUNDS.maxX + 1.2 && en.mesh.position.z > BASE_BOUNDS.minZ - 1.5) {
               en.mesh.position.z = BASE_BOUNDS.minZ - 1.5;
             }
 
@@ -7780,7 +7814,7 @@ function initGame() {
 
         pr.mesh.position.set(prevX + stepX, prevY + stepY, prevZ + stepZ);
         const pPos = pr.mesh.position;
-        const hitBaseShield = pPos.x >= BASE_BOUNDS.minX && pPos.x <= BASE_BOUNDS.maxX && pPos.z >= BASE_BOUNDS.minZ;
+        const hitBaseShield = (gameMode === 'ARENA') && pPos.x >= BASE_BOUNDS.minX && pPos.x <= BASE_BOUNDS.maxX && pPos.z >= BASE_BOUNDS.minZ;
 
         if (pr.life <= 0 || hitWallPoint || hitBaseShield || pointInsideSolid3D(pPos.x, pPos.y, pPos.z, 0.08)) {
           spawnExplosion(hitWallPoint || pPos, hitBaseShield ? 0x00e676 : 0xff9100, 4);
