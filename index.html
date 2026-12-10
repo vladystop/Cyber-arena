@@ -1774,15 +1774,6 @@
         </div>
       </div>
 
-      <div id="menu-checkpoint-box" style="margin: 10px 0 6px; text-align: left;">
-        <label for="menu-checkpoint-select" style="display:block; font-size:11px; color:#90CAF9; font-weight:700; letter-spacing:0.5px; margin-bottom:5px; text-transform:uppercase;">
-          🚩 Старт / Чекпоинт (каждые 5 раундов)
-        </label>
-        <select id="menu-checkpoint-select" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(0,229,255,0.35); background:rgba(12,18,32,0.92); color:#E3F2FD; font-size:13px; font-weight:700; outline:none; cursor:pointer;">
-          <option value="1">🏁 Раунд 1 (С начала)</option>
-        </select>
-      </div>
-
       <div id="loading-note">Загрузка...</div>
 
       <div class="btn-row-modal">
@@ -6913,15 +6904,12 @@ function initGame() {
     }
   }
 
-  const menuCheckpointSelect = document.getElementById('menu-checkpoint-select');
-
   function syncStartButtonLabel() {
     if (!startBtn) return;
-    const selVal = menuCheckpointSelect ? menuCheckpointSelect.value : '1';
-    if (selVal === 'resume' && saveData.currentWave > 1) {
+    if (saveData.currentWave > 1) {
       startBtn.textContent = `ПРОДОЛЖИТЬ (РАУНД ${saveData.currentWave})`;
     } else {
-      const targetCp = Math.max(1, Number(selVal) || 1);
+      const targetCp = Math.max(1, saveData.maxCheckpoint || 1);
       startBtn.textContent = targetCp > 1
         ? `ЧЕКПОИНТ: РАУНД ${targetCp}`
         : 'НА БАЗУ (РАУНД 1)';
@@ -6934,43 +6922,7 @@ function initGame() {
     if (bankEl) bankEl.textContent = saveData.bankCoins || 0;
     document.getElementById('menu-best').textContent = `Раунд ${saveData.bestWave}`;
     document.getElementById('menu-kills').textContent = saveData.totalKills;
-
-    if (menuCheckpointSelect) {
-      const prevVal = menuCheckpointSelect.value;
-      const realMaxCp = Math.max(1, saveData.maxCheckpoint || 1, calcMaxCheckpointFromWave(saveData.bestWave));
-      saveData.maxCheckpoint = realMaxCp;
-      const maxCp = devCheats.unlockAllLevels ? Math.max(realMaxCp, 50) : realMaxCp;
-      menuCheckpointSelect.innerHTML = '';
-
-      if (saveData.currentWave > 1) {
-        const optResume = document.createElement('option');
-        optResume.value = 'resume';
-        optResume.textContent = `▶ Продолжить текущий забег (Раунд ${saveData.currentWave})`;
-        menuCheckpointSelect.appendChild(optResume);
-      }
-
-      const optStart = document.createElement('option');
-      optStart.value = '1';
-      optStart.textContent = '🏁 Раунд 1 (С начала)';
-      menuCheckpointSelect.appendChild(optStart);
-
-      for (let cp = 5; cp <= maxCp; cp += 5) {
-        const opt = document.createElement('option');
-        opt.value = String(cp);
-        const starterBonus = (cp - 1) * 35;
-        opt.textContent = `🚩 Чекпоинт: Раунд ${cp} (Босс • старт 💰${starterBonus})`;
-        menuCheckpointSelect.appendChild(opt);
-      }
-
-      const hasPrev = Array.from(menuCheckpointSelect.options).some(o => o.value === prevVal);
-      if (hasPrev) {
-        menuCheckpointSelect.value = prevVal;
-      } else if (saveData.currentWave > 1) {
-        menuCheckpointSelect.value = 'resume';
-      } else {
-        menuCheckpointSelect.value = String(maxCp);
-      }
-    }
+    saveData.maxCheckpoint = Math.max(1, saveData.maxCheckpoint || 1, calcMaxCheckpointFromWave(saveData.bestWave));
     syncStartButtonLabel();
   }
 
@@ -9726,7 +9678,7 @@ function initGame() {
 
     let chosenMode = forceCheckpointWave !== null
       ? String(forceCheckpointWave)
-      : (menuCheckpointSelect ? menuCheckpointSelect.value : 'resume');
+      : (saveData.currentWave > 1 ? 'resume' : String(Math.max(1, saveData.maxCheckpoint || 1)));
 
     if (chosenMode === 'resume' && saveData.currentWave > 1) {
       wave = Math.max(1, saveData.currentWave || 1);
@@ -10996,9 +10948,6 @@ function initGame() {
     setTimeout(handleViewportResize, 350);
   });
 
-  if (menuCheckpointSelect) {
-    menuCheckpointSelect.addEventListener('change', syncStartButtonLabel);
-  }
   startBtn.addEventListener('click', () => startNewSessionOnBase(null));
   document.getElementById('btn-restart').addEventListener('click', () => {
     if (gameMode === 'STORY') {
