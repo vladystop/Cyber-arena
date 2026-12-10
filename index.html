@@ -1442,6 +1442,130 @@
     margin-left: 6px;
     animation: voicePulse 0.65s ease-in-out infinite alternate;
   }
+  /* ===================== МЕНЮ РАЗРАБОТЧИКА (ЧИТ-МЕНЮ) ===================== */
+  #dev-hud-badge {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    top: max(106px, calc(env(safe-area-inset-top) + 98px));
+    z-index: 18;
+    pointer-events: auto;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: rgba(24, 10, 38, 0.88);
+    border: 1.5px solid #EA80FC;
+    color: #EA80FC;
+    font-size: 11px;
+    font-weight: 900;
+    padding: 5px 11px;
+    border-radius: 999px;
+    box-shadow: 0 0 16px rgba(213, 0, 249, 0.42);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #dev-hud-badge.show { display: flex; }
+  #dev-hud-badge:active { transform: scale(0.95); }
+
+  .move-circle-btn.fly-mode {
+    border-color: #EA80FC;
+    background: rgba(106, 27, 154, 0.42);
+    box-shadow: 0 0 16px rgba(213, 0, 249, 0.55);
+  }
+  .move-circle-btn.fly-mode.fly-held {
+    background: rgba(234, 128, 252, 0.55);
+    border-color: #FFD740;
+    box-shadow: 0 0 22px rgba(255, 215, 64, 0.8);
+  }
+
+  .dev-input {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(234, 128, 252, 0.55);
+    background: rgba(12, 16, 28, 0.95);
+    color: #FFFFFF;
+    font-size: 16px;
+    font-weight: 800;
+    text-align: center;
+    letter-spacing: 3px;
+    outline: none;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    touch-action: manipulation !important;
+  }
+  .dev-input:focus {
+    border-color: #00E5FF;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+  }
+  .dev-select, .dev-num-input {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(234, 128, 252, 0.45);
+    background: rgba(12, 18, 32, 0.95);
+    color: #F3E5F5;
+    font-size: 12px;
+    font-weight: 800;
+    outline: none;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    touch-action: manipulation !important;
+  }
+  .dev-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .dev-toggle-card {
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+  }
+  .dev-toggle-card.on {
+    border-color: #00E676;
+    background: rgba(0, 230, 118, 0.11);
+  }
+  .dev-toggle-btn {
+    min-width: 64px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .dev-toggle-btn.on {
+    border-color: #00E676;
+    background: rgba(0, 230, 118, 0.26);
+    color: #69F0AE;
+  }
+  .dev-jump-row {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .dev-act-btn {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(234, 128, 252, 0.45);
+    background: rgba(213, 0, 249, 0.16);
+    color: #F3E5F5;
+    font-size: 11.5px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .dev-act-btn:active { transform: scale(0.96); }
+
   @keyframes voicePulse {
     from { opacity: 0.35; transform: scale(0.9); }
     to   { opacity: 1;    transform: scale(1.15); }
@@ -1463,7 +1587,9 @@
 <div id="sniper-vignette"></div>
 <div id="poison-warn">☢️ ВЫ В ЯДОВИТОЙ ЗОНЕ! БЕГИТЕ К ЦЕНТРУ!</div>
 <div id="base-status-pill">🛡️ БАЗА • НЕУЯЗВИМОСТЬ • МАГАЗИН ВНУТРИ</div>
+<button id="dev-hud-badge" title="Открыть меню разработчика">🛠️ DEV</button>
 <div id="save-toast">💾 Прогресс сохранён</div>
+<audio id="tts-audio-player" referrerpolicy="no-referrer" preload="none" style="display:none;"></audio>
 
 <!-- Плавающий левый джойстик ходьбы -->
 <div id="joy-base"><div id="joy-knob"></div></div>
@@ -1595,6 +1721,7 @@
         <button class="primary-btn" id="btn-start" disabled>ИГРАТЬ</button>
       </div>
       <button class="secondary-btn" id="btn-open-story" style="border-color:#FFD740; background:rgba(255,215,64,0.14); color:#FFD740; font-weight:900;">📖 СЮЖЕТНАЯ КАМПАНИЯ (5 ГЛАВ • 15 МИССИЙ)</button>
+      <button class="secondary-btn" id="btn-dev-menu-main" style="border-color:rgba(234,128,252,0.55); background:rgba(213,0,249,0.12); color:#EA80FC; font-weight:900;">🛠️ МЕНЮ РАЗРАБОТЧИКА</button>
       <button class="ghost-btn" id="btn-reset-save">Сбросить прогресс</button>
     </div>
   </section>
@@ -1739,12 +1866,19 @@
           <button class="small-act-btn" id="btn-sound" style="min-width:96px;">🔊 ВКЛ</button>
         </div>
         <div class="settings-row">
-          <span>Озвучка сюжета (Голос)</span>
-          <button class="small-act-btn" id="btn-voice" style="min-width:96px;">🗣️ ВКЛ</button>
+          <span>Озвучка сюжета <small id="voice-engine-tag" style="color:#00E5FF; font-weight:800;"></small></span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button class="small-act-btn" id="btn-voice-test" style="border-color:rgba(255,215,64,0.55); color:#FFD740;">▶ Тест</button>
+            <button class="small-act-btn" id="btn-voice" style="min-width:86px;">🗣️ ВКЛ</button>
+          </div>
         </div>
         <div class="settings-row">
           <span>Управление и раскладка</span>
           <button class="small-act-btn" id="btn-open-controls" style="min-width:116px; border-color:#00E5FF; color:#00E5FF;">🎮 УПРАВЛЕНИЕ</button>
+        </div>
+        <div class="settings-row">
+          <span>Меню разработчика</span>
+          <button class="small-act-btn" id="btn-dev-menu-pause" style="min-width:116px; border-color:#EA80FC; color:#EA80FC;">🛠️ ОТКРЫТЬ</button>
         </div>
       </div>
 
@@ -1798,6 +1932,86 @@
       <div class="btn-row-modal" style="margin-top:4px;">
         <button class="secondary-btn" id="btn-story-win-list">📋 К МИССИЯМ</button>
         <button class="primary-btn" id="btn-story-next">▶ СЛЕДУЮЩАЯ МИССИЯ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ВХОД В МЕНЮ РАЗРАБОТЧИКА (ПАРОЛЬ) -->
+  <section id="screen-dev-auth" class="screen modal-screen">
+    <div class="modal-card" style="width:min(380px, 92vw); border-color:rgba(234,128,252,0.45);">
+      <h1 style="font-size:18px; color:#EA80FC;">🔐 МЕНЮ РАЗРАБОТЧИКА</h1>
+      <p class="subtitle">Введите пароль разработчика для доступа к чит-функциям</p>
+      <input type="password" id="dev-pass-input" class="dev-input" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="••••••••">
+      <div id="dev-pass-err" style="font-size:11.5px; color:#FF3D57; font-weight:800; min-height:16px;"></div>
+      <div class="btn-row-modal">
+        <button class="secondary-btn" id="btn-dev-auth-cancel">ОТМЕНА</button>
+        <button class="primary-btn" id="btn-dev-auth-submit" style="background:linear-gradient(135deg,#D500F9,#7B1FA2);">🔓 ВОЙТИ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- МЕНЮ РАЗРАБОТЧИКА (ЧИТ-МЕНЮ) -->
+  <section id="screen-dev" class="screen modal-screen">
+    <div class="modal-card" style="width:min(600px, 95vw); border-color:rgba(234,128,252,0.48);">
+      <div class="shop-header">
+        <h1 style="font-size:18px; color:#EA80FC;">🛠️ МЕНЮ РАЗРАБОТЧИКА</h1>
+        <span style="font-size:11px; color:#00E676; font-weight:900; background:rgba(0,230,118,0.14); border:1px solid #00E676; padding:3px 8px; border-radius:8px;">АКТИВНО</span>
+      </div>
+
+      <div class="shop-section-title" style="color:#EA80FC;">Основные режимы</div>
+      <div class="dev-grid">
+        <div class="dev-toggle-card" id="dev-card-fly">
+          <div class="shop-info">
+            <div class="shop-name">🕊️ Полёт (Fly)</div>
+            <div class="shop-desc">⬆️/Space вверх • ⬇️/Shift вниз</div>
+          </div>
+          <button class="dev-toggle-btn" id="btn-dev-fly">ВЫКЛ</button>
+        </div>
+        <div class="dev-toggle-card" id="dev-card-noclip">
+          <div class="shop-info">
+            <div class="shop-name">👻 Сквозь стены</div>
+            <div class="shop-desc">Отключает стены и барьеры</div>
+          </div>
+          <button class="dev-toggle-btn" id="btn-dev-noclip">ВЫКЛ</button>
+        </div>
+        <div class="dev-toggle-card" id="dev-card-unlock">
+          <div class="shop-info">
+            <div class="shop-name">🔓 Все уровни</div>
+            <div class="shop-desc">Открыть 1.1–5.3 и чекпоинты</div>
+          </div>
+          <button class="dev-toggle-btn" id="btn-dev-unlock">ВЫКЛ</button>
+        </div>
+        <div class="dev-toggle-card" id="dev-card-god">
+          <div class="shop-info">
+            <div class="shop-name">🛡️ Бессмертие</div>
+            <div class="shop-desc">Нет урона (враги/яд/падение)</div>
+          </div>
+          <button class="dev-toggle-btn" id="btn-dev-god">ВЫКЛ</button>
+        </div>
+      </div>
+
+      <div class="shop-section-title" style="color:#00E5FF;">Переход на любой уровень (даже заблокированный)</div>
+      <div class="dev-jump-row">
+        <select id="dev-story-select" class="dev-select" style="flex:1;"></select>
+        <button class="dev-act-btn" id="btn-dev-go-story" style="border-color:#00E5FF; color:#00E5FF; background:rgba(0,229,255,0.16); white-space:nowrap;">▶ СЮЖЕТ</button>
+      </div>
+      <div class="dev-jump-row">
+        <span style="font-size:11.5px; font-weight:800; color:var(--muted); white-space:nowrap;">Арена • Раунд:</span>
+        <input type="number" id="dev-arena-wave" class="dev-num-input" min="1" max="100" value="1" style="width:76px; text-align:center;">
+        <button class="dev-act-btn" id="btn-dev-go-arena" style="flex:1; border-color:#FFD740; color:#FFD740; background:rgba(255,215,64,0.14);">▶ ПЕРЕЙТИ НА РАУНД</button>
+      </div>
+
+      <div class="shop-section-title" style="color:#FFD740;">Инструменты тестирования</div>
+      <div class="dev-grid">
+        <button class="dev-act-btn" id="btn-dev-give-all">🔫 Всё оружие + ЭМИ</button>
+        <button class="dev-act-btn" id="btn-dev-add-coins">💰 +5000 Монет и Банк</button>
+        <button class="dev-act-btn" id="btn-dev-kill-all">💀 Убить всех врагов</button>
+        <button class="dev-act-btn" id="btn-dev-tp-center">📍 В центр + Полное HP</button>
+      </div>
+
+      <div class="btn-row-modal" style="margin-top:4px;">
+        <button class="secondary-btn" id="btn-dev-lock" style="border-color:rgba(255,61,87,0.5); color:#FF8A80; background:rgba(255,61,87,0.1);">🔒 ЗАБЛОКИРОВАТЬ</button>
+        <button class="primary-btn" id="btn-dev-close">▶ ПРОДОЛЖИТЬ</button>
       </div>
     </div>
   </section>
@@ -2213,7 +2427,22 @@ function initGame() {
     return { hpBonus, baseDef: defBonus, totalDef, setCounts, fullSet5, fullSet6 };
   }
 
+  const DEV_PASS = '19283746';
+  const devCheats = {
+    authed: false,
+    fly: false,
+    noclip: false,
+    unlockAllLevels: false,
+    godMode: false,
+    flySpeedMult: 1.85
+  };
+  let devReturnScreen = 'MENU';
+  let devFallGraceTimer = 0;
+  let flyUpHeld = false;
+  let flyDownHeld = false;
+
   function applyIncomingDamage(rawDmg) {
+    if (devCheats.godMode) return 0;
     const { totalDef } = getArmorTotals();
     return Math.max(1, Math.round(rawDmg * (1 - totalDef)));
   }
@@ -3925,6 +4154,10 @@ function initGame() {
   // ===================== ЗВУК =====================
   function vibrate(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (_) {} } }
 
+  let ttsAudioUnlocked = false;
+  let ttsSpeechUnlocked = false;
+  const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
   function unlockIOSAudio() {
     try {
       if (!audioCtx) {
@@ -3933,9 +4166,38 @@ function initGame() {
       }
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     } catch (_) {}
+
+    if (!ttsAudioUnlocked) {
+      const aEl = document.getElementById('tts-audio-player');
+      if (aEl) {
+        try {
+          aEl.src = SILENT_WAV_URI;
+          aEl.volume = 0.001;
+          const p = aEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { aEl.pause(); aEl.volume = 1.0; ttsAudioUnlocked = true; }).catch(() => { aEl.volume = 1.0; });
+          } else {
+            ttsAudioUnlocked = true;
+            aEl.volume = 1.0;
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (!ttsSpeechUnlocked && typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+      try {
+        loadRuVoices();
+        const silentU = new SpeechSynthesisUtterance(' ');
+        silentU.lang = 'ru-RU';
+        silentU.volume = 0;
+        window.speechSynthesis.speak(silentU);
+        ttsSpeechUnlocked = true;
+      } catch (_) {}
+    }
   }
   window.addEventListener('touchstart', unlockIOSAudio, { once: true, passive: true });
   window.addEventListener('mousedown', unlockIOSAudio, { once: true });
+  window.addEventListener('click', unlockIOSAudio, { once: true });
 
   function playNoiseShot(weaponKey) {
     if (!soundOn) return;
@@ -3974,13 +4236,25 @@ function initGame() {
     } catch (_) {}
   }
 
-  // ===================== ОЗВУЧКА СЮЖЕТА (TTS + РАДИО-ЭФФЕКТЫ) =====================
+  // ===================== ОЗВУЧКА СЮЖЕТА (4-УРОВНЕВЫЙ ДВИЖОК: БРАУЗЕР + ОНЛАЙН-ДИКТОР + APK + РАДИО-СИНТ) =====================
   const hasSpeechTTS = (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined');
   let cachedRuVoices = [];
+  let speechSynthBroken = false; // Автоматически ставится true в Android WebView / APK, если speechSynthesis молчит
+  let onlineTtsBroken = false;
+  let activeVoiceEngineName = hasSpeechTTS ? 'Авто' : 'Онлайн';
   let voiceToken = 0;
   let voiceSafetyTimer = null;
+  let voiceStartWatchdog = null;
+  let voicePendingSpeakTimer = null;
   let activeVoiceUtterance = null;
   let isVoiceSpeaking = false;
+  let radioSynthTimers = [];
+
+  function updateVoiceEngineLabel(name) {
+    activeVoiceEngineName = name;
+    const el = document.getElementById('voice-engine-tag');
+    if (el) el.textContent = name ? `(${name})` : '';
+  }
 
   function loadRuVoices() {
     if (!hasSpeechTTS) return;
@@ -4003,18 +4277,15 @@ function initGame() {
       if (audioCtx.state === 'suspended') audioCtx.resume();
 
       if (roleType === 'oracle') {
-        // Мрачный роботизированный сигнал ИИ «Оракул»
         playTone(145, 0.16, 'sawtooth', 0.065);
         setTimeout(() => playTone(112, 0.22, 'sawtooth', 0.055), 110);
         return;
       }
       if (roleType === 'system') {
-        // Системный двойной сигнал криошлюза
         playTone(920, 0.08, 'sine', 0.055);
         setTimeout(() => playTone(680, 0.11, 'sine', 0.055), 95);
         return;
       }
-      // Короткий шум рации + бип для связного «Вектор-7»
       const dur = 0.065;
       const bufSize = Math.floor(audioCtx.sampleRate * dur);
       const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
@@ -4053,19 +4324,208 @@ function initGame() {
     if (rdBox) rdBox.classList.toggle('voice-active', active && targetBoxId === 'radio');
   }
 
+  function clearRadioSynthTimers() {
+    for (let i = 0; i < radioSynthTimers.length; i++) clearTimeout(radioSynthTimers[i]);
+    radioSynthTimers.length = 0;
+  }
+
   function stopVoiceOver() {
     voiceToken += 1;
     isVoiceSpeaking = false;
     activeVoiceUtterance = null;
-    clearTimeout(voiceSafetyTimer);
-    voiceSafetyTimer = null;
+    clearTimeout(voiceSafetyTimer); voiceSafetyTimer = null;
+    clearTimeout(voiceStartWatchdog); voiceStartWatchdog = null;
+    clearTimeout(voicePendingSpeakTimer); voicePendingSpeakTimer = null;
+    clearRadioSynthTimers();
     setVoiceActiveVisual(false);
+
+    if (window.AndroidTTS && typeof window.AndroidTTS.stop === 'function') {
+      try { window.AndroidTTS.stop(); } catch (_) {}
+    }
+
+    const aEl = document.getElementById('tts-audio-player');
+    if (aEl) {
+      try {
+        aEl.onended = null;
+        aEl.onerror = null;
+        aEl.onplaying = null;
+        aEl.pause();
+      } catch (_) {}
+    }
+
     if (hasSpeechTTS) {
-      try { window.speechSynthesis.cancel(); } catch (_) {}
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (_) {}
     }
   }
 
+  // Уровень 4 (Офлайн-запасной): синтезатор кибер-рации (формантные слоги, если нет интернета и системного TTS)
+  function playOfflineRadioVoiceSynth(cleaned, roleType, myToken, targetBoxId, onDone) {
+    if (myToken !== voiceToken || !soundOn || !voiceOn) { if (onDone) onDone(); return; }
+    updateVoiceEngineLabel('Радио-синт');
+    isVoiceSpeaking = true;
+    setVoiceActiveVisual(true, targetBoxId);
+
+    try {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { if (onDone) onDone(); return; } audioCtx = new AC(); }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const words = cleaned.split(/\s+/).filter(Boolean).slice(0, 18);
+      let cursorMs = 40;
+      const baseFreq = roleType === 'oracle' ? 115 : (roleType === 'system' ? 255 : 175);
+      const oscType  = roleType === 'oracle' ? 'sawtooth' : (roleType === 'system' ? 'triangle' : 'sawtooth');
+
+      words.forEach((word, wi) => {
+        const sylCount = Math.max(1, Math.min(3, Math.round(word.length / 3.4)));
+        for (let s = 0; s < sylCount; s++) {
+          const delay = cursorMs;
+          const dur = 0.085 + (word.length % 3) * 0.015;
+          const tId = setTimeout(() => {
+            if (myToken !== voiceToken || !soundOn || !voiceOn || !audioCtx) return;
+            try {
+              const now = audioCtx.currentTime;
+              const osc = audioCtx.createOscillator();
+              const bp = audioCtx.createBiquadFilter();
+              const g = audioCtx.createGain();
+              osc.type = oscType;
+              const pitchMod = 0.88 + (((wi * 17 + s * 31) % 10) / 38);
+              osc.frequency.setValueAtTime(baseFreq * pitchMod, now);
+              osc.frequency.exponentialRampToValueAtTime(baseFreq * pitchMod * (s === sylCount - 1 ? 0.92 : 1.04), now + dur);
+              bp.type = 'bandpass';
+              bp.frequency.setValueAtTime(roleType === 'oracle' ? 760 : (roleType === 'system' ? 1650 : 1220), now);
+              bp.Q.value = 3.2;
+              g.gain.setValueAtTime(0.001, now);
+              g.gain.linearRampToValueAtTime(0.085, now + 0.016);
+              g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+              osc.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
+              osc.start(now); osc.stop(now + dur + 0.01);
+            } catch (_) {}
+          }, delay);
+          radioSynthTimers.push(tId);
+          cursorMs += 105;
+        }
+        cursorMs += 75;
+      });
+
+      const endId = setTimeout(() => {
+        if (myToken !== voiceToken) return;
+        isVoiceSpeaking = false;
+        setVoiceActiveVisual(false);
+        if (onDone) onDone();
+      }, Math.min(5500, cursorMs + 180));
+      radioSynthTimers.push(endId);
+    } catch (_) {
+      isVoiceSpeaking = false;
+      setVoiceActiveVisual(false);
+      if (onDone) onDone();
+    }
+  }
+
+  // Уровень 3: Онлайн русский диктор через <audio> (работает в Android WebView / APK и любом браузере!)
+  function splitTextForAudioTTS(text, maxLen = 175) {
+    if (text.length <= maxLen) return [text];
+    const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+    const chunks = [];
+    let cur = '';
+    for (const p of parts) {
+      if ((cur + ' ' + p).trim().length <= maxLen) {
+        cur = (cur + ' ' + p).trim();
+      } else {
+        if (cur) chunks.push(cur);
+        cur = p.slice(0, maxLen);
+      }
+    }
+    if (cur) chunks.push(cur);
+    return chunks.length ? chunks : [text.slice(0, maxLen)];
+  }
+
+  function speakViaOnlineAudioTTS(cleaned, roleType, myToken, targetBoxId, onDone) {
+    const aEl = document.getElementById('tts-audio-player');
+    if (!aEl || onlineTtsBroken) {
+      playOfflineRadioVoiceSynth(cleaned, roleType, myToken, targetBoxId, onDone);
+      return;
+    }
+
+    const chunks = splitTextForAudioTTS(cleaned, 175);
+    let chunkIdx = 0;
+
+    const rate = roleType === 'oracle' ? 0.84 : (roleType === 'system' ? 1.08 : 1.04);
+
+    function playNextChunk() {
+      if (myToken !== voiceToken || !soundOn || !voiceOn) return;
+      if (chunkIdx >= chunks.length) {
+        clearTimeout(voiceStartWatchdog);
+        clearTimeout(voiceSafetyTimer);
+        isVoiceSpeaking = false;
+        setVoiceActiveVisual(false);
+        if (onDone) onDone();
+        return;
+      }
+
+      const chunk = chunks[chunkIdx++];
+      const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ru&client=tw-ob&q=${encodeURIComponent(chunk)}`;
+      let started = false;
+
+      clearTimeout(voiceStartWatchdog);
+      voiceStartWatchdog = setTimeout(() => {
+        if (!started && myToken === voiceToken) {
+          // Сеть недоступна или URL заблокирован -> переключаемся на офлайн радио-синт
+          aEl.onended = null; aEl.onerror = null; aEl.onplaying = null;
+          try { aEl.pause(); } catch (_) {}
+          playOfflineRadioVoiceSynth(cleaned, roleType, myToken, targetBoxId, onDone);
+        }
+      }, 2800);
+
+      aEl.onplaying = () => {
+        if (myToken !== voiceToken) return;
+        started = true;
+        clearTimeout(voiceStartWatchdog);
+        updateVoiceEngineLabel('Онлайн');
+        isVoiceSpeaking = true;
+        setVoiceActiveVisual(true, targetBoxId);
+      };
+      aEl.onended = () => {
+        if (myToken !== voiceToken) return;
+        playNextChunk();
+      };
+      aEl.onerror = () => {
+        if (myToken !== voiceToken) return;
+        clearTimeout(voiceStartWatchdog);
+        playOfflineRadioVoiceSynth(cleaned, roleType, myToken, targetBoxId, onDone);
+      };
+
+      try {
+        aEl.src = url;
+        aEl.volume = 1.0;
+        // Понижаем/повышаем тон вместе со скоростью для разных персонажей (у Оракула станет грозный бас!)
+        aEl.preservesPitch = (roleType === 'vector');
+        aEl.mozPreservesPitch = (roleType === 'vector');
+        aEl.webkitPreservesPitch = (roleType === 'vector');
+        aEl.playbackRate = rate;
+        const playPromise = aEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            if (myToken !== voiceToken) return;
+            clearTimeout(voiceStartWatchdog);
+            playOfflineRadioVoiceSynth(cleaned, roleType, myToken, targetBoxId, onDone);
+          });
+        }
+      } catch (_) {
+        clearTimeout(voiceStartWatchdog);
+        playOfflineRadioVoiceSynth(cleaned, roleType, myToken, targetBoxId, onDone);
+      }
+    }
+
+    isVoiceSpeaking = true;
+    setVoiceActiveVisual(true, targetBoxId);
+    playNextChunk();
+  }
+
   function speakStoryLine(speaker, text, targetBoxId = 'radio', onFinish = null) {
+    const wasSpeaking = hasSpeechTTS && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
     stopVoiceOver();
     const myToken = voiceToken;
     const spUpper = String(speaker || '').toUpperCase();
@@ -4074,77 +4534,117 @@ function initGame() {
     playRadioSquelch(roleType);
 
     const cleaned = cleanSpeechText(text);
-    if (!soundOn || !voiceOn || !hasSpeechTTS || !cleaned) {
+    if (!soundOn || !voiceOn || !cleaned) {
       if (onFinish) onFinish();
       return false;
     }
 
-    try {
-      if (cachedRuVoices.length === 0) loadRuVoices();
-      const utt = new SpeechSynthesisUtterance(cleaned);
-      utt.lang = 'ru-RU';
-      utt.volume = 1.0;
-
-      if (roleType === 'oracle') {
-        utt.pitch = 0.64;
-        utt.rate = 0.94;
-      } else if (roleType === 'system') {
-        utt.pitch = 1.22;
-        utt.rate = 1.02;
-      } else {
-        utt.pitch = 1.0;
-        utt.rate = 1.08;
-      }
-
-      if (cachedRuVoices.length > 0) {
-        // Разводим голоса персонажей, если в системе доступно несколько русских голосов
-        let picked = cachedRuVoices[0];
-        if (roleType === 'oracle' && cachedRuVoices.length > 1) {
-          picked = cachedRuVoices.find(v => /yuri|dmitry|pavel|maxim|male/i.test(v.name)) || cachedRuVoices[cachedRuVoices.length - 1];
-        } else if (roleType === 'system') {
-          picked = cachedRuVoices.find(v => /milena|irina|svetlana|katya|female|google/i.test(v.name)) || cachedRuVoices[0];
-        } else {
-          picked = cachedRuVoices.find(v => /google|yuri|pavel|dmitry/i.test(v.name)) || cachedRuVoices[0];
-        }
-        utt.voice = picked;
-      }
-
-      let finished = false;
-      const doneOnce = () => {
-        if (finished || myToken !== voiceToken) return;
-        finished = true;
-        isVoiceSpeaking = false;
-        activeVoiceUtterance = null;
-        clearTimeout(voiceSafetyTimer);
-        voiceSafetyTimer = null;
-        setVoiceActiveVisual(false);
-        if (onFinish) onFinish();
-      };
-
-      utt.onstart = () => {
-        if (myToken !== voiceToken) return;
-        isVoiceSpeaking = true;
-        setVoiceActiveVisual(true, targetBoxId);
-      };
-      utt.onend = doneOnce;
-      utt.onerror = doneOnce;
-
-      activeVoiceUtterance = utt;
-      isVoiceSpeaking = true;
-      setVoiceActiveVisual(true, targetBoxId);
-
-      // Страховочный таймер на случай, если в Android WebView не сработает событие onend
-      const estMs = Math.max(3800, Math.min(13000, cleaned.length * 95 + 1600));
-      voiceSafetyTimer = setTimeout(doneOnce, estMs);
-
-      window.speechSynthesis.speak(utt);
-      return true;
-    } catch (_) {
+    let finished = false;
+    const doneOnce = () => {
+      if (finished || myToken !== voiceToken) return;
+      finished = true;
       isVoiceSpeaking = false;
+      activeVoiceUtterance = null;
+      clearTimeout(voiceSafetyTimer); voiceSafetyTimer = null;
+      clearTimeout(voiceStartWatchdog); voiceStartWatchdog = null;
       setVoiceActiveVisual(false);
       if (onFinish) onFinish();
-      return false;
+    };
+
+    // Страховочный таймер на всю фразу, чтобы катсцена никогда не зависла
+    const estMs = Math.max(4200, Math.min(13500, cleaned.length * 100 + 2200));
+    voiceSafetyTimer = setTimeout(doneOnce, estMs);
+
+    // Уровень 1: Нативный Android TTS-мост (если подключён в APK)
+    if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+      try {
+        const pitch = roleType === 'oracle' ? 0.65 : (roleType === 'system' ? 1.2 : 1.0);
+        const rate  = roleType === 'oracle' ? 0.92 : 1.05;
+        updateVoiceEngineLabel('Android TTS');
+        isVoiceSpeaking = true;
+        setVoiceActiveVisual(true, targetBoxId);
+        window.AndroidTTS.speak(cleaned, pitch, rate);
+        return true;
+      } catch (_) {}
     }
+
+    // Уровень 2: Встроенный Web Speech Synthesis (Chrome / Safari / Edge / PC)
+    if (hasSpeechTTS && !speechSynthBroken) {
+      const launchWebSpeech = () => {
+        if (myToken !== voiceToken || !soundOn || !voiceOn) return;
+        try {
+          if (cachedRuVoices.length === 0) loadRuVoices();
+          const utt = new SpeechSynthesisUtterance(cleaned);
+          utt.lang = 'ru-RU';
+          utt.volume = 1.0;
+
+          if (roleType === 'oracle') { utt.pitch = 0.64; utt.rate = 0.94; }
+          else if (roleType === 'system') { utt.pitch = 1.22; utt.rate = 1.02; }
+          else { utt.pitch = 1.0; utt.rate = 1.06; }
+
+          if (cachedRuVoices.length > 0) {
+            let picked = cachedRuVoices[0];
+            if (roleType === 'oracle' && cachedRuVoices.length > 1) {
+              picked = cachedRuVoices.find(v => /yuri|dmitry|pavel|maxim|male/i.test(v.name)) || cachedRuVoices[cachedRuVoices.length - 1];
+            } else if (roleType === 'system') {
+              picked = cachedRuVoices.find(v => /milena|irina|svetlana|katya|female|google/i.test(v.name)) || cachedRuVoices[0];
+            } else {
+              picked = cachedRuVoices.find(v => /google|yuri|pavel|dmitry/i.test(v.name)) || cachedRuVoices[0];
+            }
+            utt.voice = picked;
+          }
+
+          let started = false;
+          utt.onstart = () => {
+            if (myToken !== voiceToken) return;
+            started = true;
+            clearTimeout(voiceStartWatchdog);
+            updateVoiceEngineLabel('Системный');
+            isVoiceSpeaking = true;
+            setVoiceActiveVisual(true, targetBoxId);
+          };
+          utt.onend = doneOnce;
+          utt.onerror = () => {
+            if (myToken !== voiceToken || started) { doneOnce(); return; }
+            clearTimeout(voiceStartWatchdog);
+            speechSynthBroken = true;
+            speakViaOnlineAudioTTS(cleaned, roleType, myToken, targetBoxId, doneOnce);
+          };
+
+          activeVoiceUtterance = utt;
+          isVoiceSpeaking = true;
+          setVoiceActiveVisual(true, targetBoxId);
+
+          // Если speechSynthesis молчит 750мс (как в Android WebView / APK) — мгновенно переключаемся на онлайн-диктора!
+          clearTimeout(voiceStartWatchdog);
+          voiceStartWatchdog = setTimeout(() => {
+            if (!started && myToken === voiceToken && !window.speechSynthesis.speaking) {
+              speechSynthBroken = true;
+              try { window.speechSynthesis.cancel(); } catch (_) {}
+              speakViaOnlineAudioTTS(cleaned, roleType, myToken, targetBoxId, doneOnce);
+            }
+          }, 750);
+
+          try { window.speechSynthesis.resume(); } catch (_) {}
+          window.speechSynthesis.speak(utt);
+        } catch (_) {
+          speechSynthBroken = true;
+          speakViaOnlineAudioTTS(cleaned, roleType, myToken, targetBoxId, doneOnce);
+        }
+      };
+
+      // В Chrome/Android нельзя звать cancel() и speak() в одном тике — выдерживаем 70мс, если прерывали прошлую фразу
+      if (wasSpeaking) {
+        voicePendingSpeakTimer = setTimeout(launchWebSpeech, 70);
+      } else {
+        launchWebSpeech();
+      }
+      return true;
+    }
+
+    // Уровень 3 -> Уровень 4: Онлайн-диктор <audio>, а без сети — радио-синт
+    speakViaOnlineAudioTTS(cleaned, roleType, myToken, targetBoxId, doneOnce);
+    return true;
   }
 
   // ===================== СТРЕЛЬБА =====================
@@ -4547,6 +5047,246 @@ function initGame() {
     
 
 
+  // ===================== МЕНЮ РАЗРАБОТЧИКА (ЧИТ-МЕНЮ) =====================
+  function updateDevHudBadge() {
+    const badge = document.getElementById('dev-hud-badge');
+    const isPlay = (state === 'PLAY');
+    btnJump.classList.toggle('fly-mode', devCheats.fly);
+    btnCrouch.classList.toggle('fly-mode', devCheats.fly);
+    if (!badge) return;
+    const tags = [];
+    if (devCheats.fly) tags.push('🕊️ ПОЛЁТ');
+    if (devCheats.noclip) tags.push('👻 СТЕНЫ');
+    if (devCheats.godMode) tags.push('🛡️ БОГ');
+    if (devCheats.unlockAllLevels) tags.push('🔓 УРОВНИ');
+    const shouldShow = isPlay && (devCheats.authed || tags.length > 0);
+    badge.classList.toggle('show', shouldShow);
+    badge.textContent = tags.length > 0 ? `🛠️ ${tags.join(' • ')}` : '🛠️ DEV';
+  }
+
+  function populateDevStorySelect() {
+    const sel = document.getElementById('dev-story-select');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '';
+    STORY_MISSIONS.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = String(m.index);
+      opt.textContent = `Гл.${m.chapter} • ${m.code}: ${m.title}`;
+      sel.appendChild(opt);
+    });
+    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    else sel.value = String(storyRuntime.missionIndex || 1);
+  }
+
+  function renderDevMenu() {
+    populateDevStorySelect();
+    const waveInp = document.getElementById('dev-arena-wave');
+    if (waveInp) waveInp.value = String(Math.max(1, wave || 1));
+
+    const bindToggleUI = (btnId, cardId, val) => {
+      const b = document.getElementById(btnId);
+      const c = document.getElementById(cardId);
+      if (b) { b.textContent = val ? 'ВКЛ' : 'ВЫКЛ'; b.classList.toggle('on', val); }
+      if (c) c.classList.toggle('on', val);
+    };
+    bindToggleUI('btn-dev-fly', 'dev-card-fly', devCheats.fly);
+    bindToggleUI('btn-dev-noclip', 'dev-card-noclip', devCheats.noclip);
+    bindToggleUI('btn-dev-unlock', 'dev-card-unlock', devCheats.unlockAllLevels);
+    bindToggleUI('btn-dev-god', 'dev-card-god', devCheats.godMode);
+  }
+
+  function openDevMenuEntry(fromScreen) {
+    devReturnScreen = fromScreen || 'MENU';
+    if (devCheats.authed) {
+      showScreen('DEV');
+    } else {
+      showScreen('DEV_AUTH');
+    }
+  }
+
+  function submitDevPassword() {
+    const inp = document.getElementById('dev-pass-input');
+    const err = document.getElementById('dev-pass-err');
+    const val = (inp ? inp.value : '').trim();
+    if (val === DEV_PASS) {
+      devCheats.authed = true;
+      if (inp) inp.value = '';
+      if (err) err.textContent = '';
+      playTone(660, 0.09, 'triangle', 0.09);
+      setTimeout(() => playTone(990, 0.14, 'triangle', 0.09), 85);
+      showScreen('DEV');
+    } else {
+      if (err) err.textContent = '❌ Неверный пароль!';
+      playTone(160, 0.16, 'sawtooth', 0.09);
+      vibrate([40, 30, 40]);
+      if (inp) { inp.value = ''; inp.focus(); }
+    }
+  }
+
+  function devJumpToArenaWave(targetWave) {
+    const w = clamp(Math.round(Number(targetWave) || 1), 1, 100);
+    enterFullscreenAndLandscape();
+    gameMode = 'ARENA';
+    storyRuntime.active = false;
+    clearStoryWorldObjects();
+    buildArenaMap();
+    pickups.forEach(p => scene.remove(p.mesh)); pickups.length = 0;
+    particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
+    tracers.forEach(t => scene.remove(t.line)); tracers.length = 0;
+
+    wave = w;
+    saveData.currentWave = w;
+    if (w > saveData.bestWave) saveData.bestWave = w;
+    diedByPoison = false; diedByBomb = false; diedByFall = false;
+    camShake = 0; recoilAmt = 0;
+    inBaseMode = false;
+    roundStarted = true;
+    if (baseGateBarrier) baseGateBarrier.visible = true;
+
+    playerPos.set(0, 0, 36);
+    playerVelY = 0;
+    isGrounded = true;
+    peakAirY = 0;
+    setCrouch(false);
+    currentEyeHeight = EYE_HEIGHT;
+    camYaw = 0; camPitch = 0; targetYaw = 0; targetPitch = 0;
+
+    hp = getMaxHp();
+    Object.keys(WEAPONS).forEach(wk => { ammo[wk] = getMagSize(wk); });
+    equipWeapon(saveData.selectedWeapon || 'rifle');
+    updateEmpButtonUI();
+    setupRoundEntities(w);
+    updatePlayerFlowField();
+    showScreen('PLAY');
+    announceWave(w);
+    updatePlayHUD();
+    lockPointerPC();
+  }
+
+  document.getElementById('btn-dev-menu-main').addEventListener('click', () => openDevMenuEntry('MENU'));
+  document.getElementById('btn-dev-menu-pause').addEventListener('click', () => openDevMenuEntry('SETTINGS'));
+  document.getElementById('dev-hud-badge').addEventListener('click', () => {
+    resetRightFirePad(); resetLeftJoystick(); aimTouchId = null;
+    openDevMenuEntry('PLAY');
+  });
+
+  document.getElementById('btn-dev-auth-cancel').addEventListener('click', () => showScreen(devReturnScreen));
+  document.getElementById('btn-dev-auth-submit').addEventListener('click', submitDevPassword);
+  document.getElementById('dev-pass-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); submitDevPassword(); }
+    if (e.key === 'Escape') { e.preventDefault(); showScreen(devReturnScreen); }
+  });
+
+  document.getElementById('btn-dev-fly').addEventListener('click', () => {
+    devCheats.fly = !devCheats.fly;
+    if (!devCheats.fly) {
+      flyUpHeld = false; flyDownHeld = false;
+      devFallGraceTimer = 2.5;
+      peakAirY = playerPos.y;
+    }
+    playTone(devCheats.fly ? 720 : 380, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+  });
+
+  document.getElementById('btn-dev-noclip').addEventListener('click', () => {
+    devCheats.noclip = !devCheats.noclip;
+    playTone(devCheats.noclip ? 760 : 360, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+  });
+
+  document.getElementById('btn-dev-unlock').addEventListener('click', () => {
+    devCheats.unlockAllLevels = !devCheats.unlockAllLevels;
+    playTone(devCheats.unlockAllLevels ? 820 : 340, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+    updateMenuSummary();
+  });
+
+  document.getElementById('btn-dev-god').addEventListener('click', () => {
+    devCheats.godMode = !devCheats.godMode;
+    if (devCheats.godMode) hp = getMaxHp();
+    playTone(devCheats.godMode ? 880 : 320, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-go-story').addEventListener('click', () => {
+    const sel = document.getElementById('dev-story-select');
+    const mIdx = clamp(Number(sel ? sel.value : 1) || 1, 1, STORY_MISSIONS.length);
+    startStoryMission(mIdx);
+  });
+
+  document.getElementById('btn-dev-go-arena').addEventListener('click', () => {
+    const inp = document.getElementById('dev-arena-wave');
+    const w = clamp(Number(inp ? inp.value : 1) || 1, 1, 100);
+    devJumpToArenaWave(w);
+  });
+
+  document.getElementById('btn-dev-give-all').addEventListener('click', () => {
+    const allWeps = Object.keys(WEAPONS);
+    saveData.unlockedWeapons = [...allWeps];
+    saveData.empUnlocked = true;
+    storyRuntime.weapons = [...allWeps];
+    storyRuntime.empUnlocked = true;
+    allWeps.forEach(wk => { ammo[wk] = getMagSize(wk); });
+    empCooldown = 0;
+    equipWeapon('laser');
+    updateEmpButtonUI();
+    persistSave(true);
+    playTone(840, 0.12, 'triangle', 0.09);
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-add-coins').addEventListener('click', () => {
+    saveData.coins = (saveData.coins || 0) + 5000;
+    saveData.bankCoins = (saveData.bankCoins || 0) + 5000;
+    persistSave(true);
+    playTone(920, 0.12, 'triangle', 0.09);
+    updateMenuSummary();
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-kill-all').addEventListener('click', () => {
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      killEnemy(i, true);
+    }
+    waveEnemiesLeft = 0;
+    playTone(260, 0.14, 'sawtooth', 0.09);
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-tp-center').addEventListener('click', () => {
+    playerPos.set(0, 2.0, 0);
+    playerVelY = 0;
+    peakAirY = 2.0;
+    devFallGraceTimer = 2.0;
+    hp = getMaxHp();
+    playTone(620, 0.1, 'triangle', 0.08);
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-lock').addEventListener('click', () => {
+    devCheats.authed = false;
+    devCheats.fly = false;
+    devCheats.noclip = false;
+    devCheats.unlockAllLevels = false;
+    devCheats.godMode = false;
+    devFallGraceTimer = 2.5;
+    updateDevHudBadge();
+    showScreen(devReturnScreen);
+    if (devReturnScreen === 'PLAY') lockPointerPC();
+  });
+
+  document.getElementById('btn-dev-close').addEventListener('click', () => {
+    const dest = (devReturnScreen === 'SETTINGS') ? 'PLAY' : devReturnScreen;
+    showScreen(dest);
+    if (dest === 'PLAY') lockPointerPC();
+  });
+
   syncDeviceUIMode();
       if (state === 'PLAY' || state === 'CONTROLS') showScreen(state);
     }
@@ -4706,6 +5446,10 @@ function initGame() {
   function resetAllKeys() {
     for (const k in keys) keys[k] = false;
     isFiring = false;
+    flyUpHeld = false;
+    flyDownHeld = false;
+    if (btnJump) btnJump.classList.remove('fly-held');
+    if (btnCrouch) btnCrouch.classList.remove('fly-held');
   }
 
   window.addEventListener('blur', resetAllKeys);
@@ -4720,6 +5464,9 @@ function initGame() {
   ]);
 
   window.addEventListener('keydown', e => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) {
+      return;
+    }
     // Не даём системным сочетаниям (Alt+Tab, Win/Cmd) и меню застревать в keys
     if (e.altKey || e.metaKey) {
       resetAllKeys();
@@ -4737,8 +5484,8 @@ function initGame() {
     }
     if (e.code === 'KeyR' && state === 'PLAY') startReload();
     if ((e.code === 'KeyE' || e.code === 'KeyQ') && state === 'PLAY') triggerEmpStun();
-    if (e.code === 'Space' && state === 'PLAY') triggerJump();
-    if ((e.code === 'KeyC' || e.code === 'ControlLeft') && state === 'PLAY' && !e.repeat) setCrouch(!isCrouching);
+    if (e.code === 'Space' && state === 'PLAY' && !devCheats.fly) triggerJump();
+    if ((e.code === 'KeyC' || e.code === 'ControlLeft') && state === 'PLAY' && !devCheats.fly && !e.repeat) setCrouch(!isCrouching);
     if (state === 'PLAY' && !inBaseMode && !e.repeat) {
       if (e.code === 'Digit1') equipWeapon('rifle');
       if (e.code === 'Digit2') equipWeapon('shotgun');
@@ -4790,10 +5537,35 @@ function initGame() {
     playTone(540, 0.07, 'triangle', 0.06);
   }
 
-  btnJump.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); triggerJump(); }, { passive: false });
-  btnJump.addEventListener('click', () => { if (state === 'PLAY') triggerJump(); });
-  btnCrouch.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); setCrouch(!isCrouching); }, { passive: false });
-  btnCrouch.addEventListener('click', () => { if (state === 'PLAY') setCrouch(!isCrouching); });
+  btnJump.addEventListener('touchstart', e => {
+    if (state !== 'PLAY') return;
+    e.preventDefault(); e.stopPropagation();
+    if (devCheats.fly) { flyUpHeld = true; btnJump.classList.add('fly-held'); }
+    else triggerJump();
+  }, { passive: false });
+  btnJump.addEventListener('touchend', () => { flyUpHeld = false; btnJump.classList.remove('fly-held'); });
+  btnJump.addEventListener('touchcancel', () => { flyUpHeld = false; btnJump.classList.remove('fly-held'); });
+  btnJump.addEventListener('mousedown', e => {
+    if (state === 'PLAY' && devCheats.fly) { e.stopPropagation(); flyUpHeld = true; btnJump.classList.add('fly-held'); }
+  });
+  btnJump.addEventListener('click', () => { if (state === 'PLAY' && !devCheats.fly) triggerJump(); });
+
+  btnCrouch.addEventListener('touchstart', e => {
+    if (state !== 'PLAY') return;
+    e.preventDefault(); e.stopPropagation();
+    if (devCheats.fly) { flyDownHeld = true; btnCrouch.classList.add('fly-held'); }
+    else setCrouch(!isCrouching);
+  }, { passive: false });
+  btnCrouch.addEventListener('touchend', () => { flyDownHeld = false; btnCrouch.classList.remove('fly-held'); });
+  btnCrouch.addEventListener('touchcancel', () => { flyDownHeld = false; btnCrouch.classList.remove('fly-held'); });
+  btnCrouch.addEventListener('mousedown', e => {
+    if (state === 'PLAY' && devCheats.fly) { e.stopPropagation(); flyDownHeld = true; btnCrouch.classList.add('fly-held'); }
+  });
+  btnCrouch.addEventListener('click', () => { if (state === 'PLAY' && !devCheats.fly) setCrouch(!isCrouching); });
+  window.addEventListener('mouseup', () => {
+    flyUpHeld = false; flyDownHeld = false;
+    btnJump.classList.remove('fly-held'); btnCrouch.classList.remove('fly-held');
+  });
   btnEmp.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); triggerEmpStun(); }, { passive: false });
   btnEmp.addEventListener('click', () => { if (state === 'PLAY') triggerEmpStun(); });
   btnReload.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); startReload(); }, { passive: false });
@@ -4815,6 +5587,8 @@ function initGame() {
     PLAY: document.getElementById('screen-play'),
     INV: document.getElementById('screen-inv'),
     SETTINGS: document.getElementById('screen-settings'),
+    DEV_AUTH: document.getElementById('screen-dev-auth'),
+    DEV: document.getElementById('screen-dev'),
     OVER: document.getElementById('screen-over')
   };
 
@@ -4900,6 +5674,14 @@ function initGame() {
     if (name === 'SHOP') renderShop();
     if (name === 'STORY') renderStoryScreen();
     if (name === 'INV') renderInventory();
+    if (name === 'DEV') renderDevMenu();
+    if (name === 'DEV_AUTH') {
+      const inp = document.getElementById('dev-pass-input');
+      const err = document.getElementById('dev-pass-err');
+      if (err) err.textContent = '';
+      if (inp) { inp.value = ''; setTimeout(() => { try { inp.focus(); } catch (_) {} }, 60); }
+    }
+    updateDevHudBadge();
     if (!activePlay) {
       document.getElementById('story-objective-pill').classList.remove('show');
     }
@@ -5511,8 +6293,9 @@ function initGame() {
 
     if (menuCheckpointSelect) {
       const prevVal = menuCheckpointSelect.value;
-      const maxCp = Math.max(1, saveData.maxCheckpoint || 1, calcMaxCheckpointFromWave(saveData.bestWave));
-      saveData.maxCheckpoint = maxCp;
+      const realMaxCp = Math.max(1, saveData.maxCheckpoint || 1, calcMaxCheckpointFromWave(saveData.bestWave));
+      saveData.maxCheckpoint = realMaxCp;
+      const maxCp = devCheats.unlockAllLevels ? Math.max(realMaxCp, 50) : realMaxCp;
       menuCheckpointSelect.innerHTML = '';
 
       if (saveData.currentWave > 1) {
@@ -7369,7 +8152,7 @@ function initGame() {
     const box = document.getElementById('cutscene-sub-box');
     const fade = document.getElementById('cutscene-fade');
     if (spEl) {
-      spEl.innerHTML = `${shot.speaker || '📡 СВЯЗЬ'}${(soundOn && voiceOn && hasSpeechTTS) ? '<span class="voice-wave-dot">🔊</span>' : ''}`;
+      spEl.innerHTML = `${shot.speaker || '📡 СВЯЗЬ'}${(soundOn && voiceOn) ? '<span class="voice-wave-dot">🔊</span>' : ''}`;
       spEl.style.color = shot.color || '#00E5FF';
     }
     if (box) box.style.borderColor = shot.color || '#00E5FF';
@@ -7477,7 +8260,7 @@ function initGame() {
     const spEl = document.getElementById('radio-speaker');
     const txEl = document.getElementById('radio-text');
     if (!box || !spEl || !txEl) return;
-    spEl.innerHTML = `${speaker || '📡 СВЯЗЬ'}${(soundOn && voiceOn && hasSpeechTTS) ? '<span class="voice-wave-dot">🔊</span>' : ''}`;
+    spEl.innerHTML = `${speaker || '📡 СВЯЗЬ'}${(soundOn && voiceOn) ? '<span class="voice-wave-dot">🔊</span>' : ''}`;
     spEl.style.color = color || '#00E5FF';
     box.style.borderColor = color || '#00E5FF';
     txEl.textContent = text;
@@ -7980,7 +8763,7 @@ function initGame() {
   let selectedStoryChapterTab = 1;
   function renderStoryScreen() {
     const sp = saveData.storyProgress;
-    const unlocked = sp.unlockedMission || 1;
+    const unlocked = devCheats.unlockAllLevels ? STORY_MISSIONS.length : (sp.unlockedMission || 1);
     const completed = sp.completedMissions || [];
 
     const badge = document.getElementById('story-progress-badge');
@@ -8314,7 +9097,8 @@ function initGame() {
       camYaw += (targetYaw - camYaw) * aimSmooth;
       camPitch += (targetPitch - camPitch) * aimSmooth;
 
-      // 1. Движение игрока
+      // 1. Движение игрока (обычный режим + чит-режимы Полёт / Сквозь стены)
+      if (devFallGraceTimer > 0) devFallGraceTimer = Math.max(0, devFallGraceTimer - dt);
       let moveX = joyVec.x, moveZ = joyVec.y;
       if (keys['KeyW']) moveZ -= 1;
       if (keys['KeyS']) moveZ += 1;
@@ -8325,97 +9109,131 @@ function initGame() {
       const moveLen = Math.hypot(moveX, moveZ);
       const playerHeight = isCrouching ? 1.15 : 1.8;
       const prevPlayerX = playerPos.x, prevPlayerZ = playerPos.z;
-      if (moveLen > 0.05) {
-        if (moveLen > 1) { moveX /= moveLen; moveZ /= moveLen; }
-        const speed = getMoveSpeed() * (isCrouching ? 0.62 : 1.0);
-        const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
-        playerPos.x += (moveX * cosY + moveZ * sinY) * speed * dt;
-        playerPos.z += (-moveX * sinY + moveZ * cosY) * speed * dt;
-        const colRes = resolve3DCollisions(playerPos, 0.62, playerHeight, true, !isGrounded, prevPlayerX, prevPlayerZ, playerVelY <= 0);
 
-        // Если пытаемся зайти сбоку под слишком низкий пандус/перекрытие — блокируем горизонтальный вход, а не проваливаемся в пол!
-        const testGround = getWalkableY(playerPos.x, playerPos.y, playerPos.z, isGrounded ? 0.55 : 0.35, 0.32, playerVelY > 0);
-        if (hasLowOverhang(playerPos.x, Math.max(playerPos.y, testGround), playerPos.z, playerHeight, 0.24)) {
-          const canSlideX = !hasLowOverhang(playerPos.x, playerPos.y, prevPlayerZ, playerHeight, 0.24);
-          const canSlideZ = !hasLowOverhang(prevPlayerX, playerPos.y, playerPos.z, playerHeight, 0.24);
-          if (canSlideX && !canSlideZ) playerPos.z = prevPlayerZ;
-          else if (canSlideZ && !canSlideX) playerPos.x = prevPlayerX;
-          else { playerPos.x = prevPlayerX; playerPos.z = prevPlayerZ; }
+      if (devCheats.fly) {
+        // === РЕЖИМ ПОЛЁТА (FLY) ===
+        if (isCrouching) setCrouch(false);
+        const flySpeed = getMoveSpeed() * devCheats.flySpeedMult;
+        if (moveLen > 0.05) {
+          if (moveLen > 1) { moveX /= moveLen; moveZ /= moveLen; }
+          const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+          playerPos.x += (moveX * cosY + moveZ * sinY) * flySpeed * dt;
+          playerPos.z += (-moveX * sinY + moveZ * cosY) * flySpeed * dt;
         }
+        let moveY = 0;
+        if (keys['Space'] || flyUpHeld) moveY += 1;
+        if (keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'] || keys['ControlLeft'] || flyDownHeld) moveY -= 1;
+        playerPos.y += moveY * 11.0 * dt;
 
-        if (colRes === 'hop' && isGrounded && autoHopCooldown <= 0) {
-          // Небольшой автопрыжок на невысокий выступ (только если над головой есть место)
-          const hopCeil = getCeilingY(playerPos.x, playerPos.y + playerHeight, playerPos.z, 0.24);
-          if (hopCeil > playerPos.y + playerHeight + 0.5) {
-            playerVelY = 5.8;
-            isGrounded = false;
-            autoHopCooldown = 0.28;
-          }
+        if (devCheats.noclip) {
+          playerPos.x = clamp(playerPos.x, -120, 120);
+          playerPos.z = clamp(playerPos.z, -120, 120);
+          playerPos.y = clamp(playerPos.y, -25, 85);
+        } else {
+          resolve3DCollisions(playerPos, 0.62, playerHeight, false, true, prevPlayerX, prevPlayerZ, false);
+          const minFlyY = getWalkableY(playerPos.x, playerPos.y, playerPos.z, 0.55, 0.32, false);
+          const ceilFlyY = getCeilingY(playerPos.x, playerPos.y + playerHeight, playerPos.z, 0.24);
+          playerPos.y = clamp(playerPos.y, minFlyY, Math.min(75, ceilFlyY - playerHeight - 0.05));
         }
-      }
+        playerVelY = 0;
+        isGrounded = false;
+        peakAirY = playerPos.y;
+      } else {
+        // === ОБЫЧНАЯ ХОДЬБА (с поддержкой прохода сквозь стены Noclip) ===
+        if (moveLen > 0.05) {
+          if (moveLen > 1) { moveX /= moveLen; moveZ /= moveLen; }
+          const speed = getMoveSpeed() * (isCrouching ? 0.62 : 1.0);
+          const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+          playerPos.x += (moveX * cosY + moveZ * sinY) * speed * dt;
+          playerPos.z += (-moveX * sinY + moveZ * cosY) * speed * dt;
 
-      // При прыжке вверх не «прилипаем» к мосту сверху, но на пандусах и стыках плит всегда надёжно держимся на поверхности
-      const prevPlayerY = playerPos.y;
-      const stepAllowance = (playerVelY > 0) ? 0.05 : (isGrounded ? 0.55 : 0.35);
-      const groundY = getWalkableY(playerPos.x, prevPlayerY, playerPos.z, stepAllowance, 0.32, playerVelY > 0);
+          if (devCheats.noclip) {
+            playerPos.x = clamp(playerPos.x, -120, 120);
+            playerPos.z = clamp(playerPos.z, -120, 120);
+          } else {
+            const colRes = resolve3DCollisions(playerPos, 0.62, playerHeight, true, !isGrounded, prevPlayerX, prevPlayerZ, playerVelY <= 0);
 
-      if (playerVelY > 0 || playerPos.y > groundY + 0.06) {
-        if (isGrounded) peakAirY = playerPos.y;
-        playerVelY -= 24 * dt;
-        playerPos.y += playerVelY * dt;
+            // Если пытаемся зайти сбоку под слишком низкий пандус/перекрытие — блокируем горизонтальный вход, а не проваливаемся в пол!
+            const testGround = getWalkableY(playerPos.x, playerPos.y, playerPos.z, isGrounded ? 0.55 : 0.35, 0.32, playerVelY > 0);
+            if (hasLowOverhang(playerPos.x, Math.max(playerPos.y, testGround), playerPos.z, playerHeight, 0.24)) {
+              const canSlideX = !hasLowOverhang(playerPos.x, playerPos.y, prevPlayerZ, playerHeight, 0.24);
+              const canSlideZ = !hasLowOverhang(prevPlayerX, playerPos.y, playerPos.z, playerHeight, 0.24);
+              if (canSlideX && !canSlideZ) playerPos.z = prevPlayerZ;
+              else if (canSlideZ && !canSlideX) playerPos.x = prevPlayerX;
+              else { playerPos.x = prevPlayerX; playerPos.z = prevPlayerZ; }
+            }
 
-        // Потолок останавливает только движение ВВЕРХ (никогда не продавливает игрока вниз сквозь пандус или стык!)
-        if (playerVelY > 0) {
-          const ceilY = getCeilingY(playerPos.x, prevPlayerY + playerHeight, playerPos.z, 0.24);
-          const maxFootY = Math.max(groundY, ceilY - playerHeight - 0.04);
-          if (playerPos.y > maxFootY) {
-            playerPos.y = maxFootY;
-            playerVelY = 0;
-          }
-        }
-
-        if (playerPos.y > peakAirY) peakAirY = playerPos.y;
-
-        // Проверяем землю уже в новой точке при падении
-        const landY = (playerVelY <= 0) ? getWalkableY(playerPos.x, prevPlayerY, playerPos.z, 0.35, 0.32, false) : groundY;
-        if (playerVelY <= 0 && playerPos.y <= landY) {
-          const fallDist = peakAirY - landY;
-          playerPos.y = landY;
-          playerVelY = 0;
-          isGrounded = true;
-          peakAirY = landY;
-
-          // Урон от падения с высоты (чем выше — тем сильнее удар; обычный прыжок ~1.6м урона не наносит)
-          if (!inBaseMode && fallDist > 3.2) {
-            const fallDmg = applyIncomingDamage((fallDist - 3.0) * 10.5);
-            if (fallDmg > 0) {
-              hp -= fallDmg;
-              damageFlashTimer = Math.min(0.65, 0.25 + fallDist * 0.04);
-              camShake = Math.min(0.04, camShake + 0.012 + fallDist * 0.002);
-              playTone(95, 0.18, 'sawtooth', 0.11);
-              vibrate([55, 25, 55]);
-              updatePlayHUD();
-              if (hp <= 0) { diedByPoison = false; diedByBomb = false; diedByFall = true; gameOver(); return; }
+            if (colRes === 'hop' && isGrounded && autoHopCooldown <= 0) {
+              const hopCeil = getCeilingY(playerPos.x, playerPos.y + playerHeight, playerPos.z, 0.24);
+              if (hopCeil > playerPos.y + playerHeight + 0.5) {
+                playerVelY = 5.8;
+                isGrounded = false;
+                autoHopCooldown = 0.28;
+              }
             }
           }
-        } else {
-          isGrounded = false;
         }
-      } else {
-        playerPos.y = THREE.MathUtils.lerp(playerPos.y, groundY, Math.min(1, dt * 22));
-        playerVelY = 0;
-        isGrounded = true;
-        peakAirY = playerPos.y;
-      }
 
-      // Финальная страховка от попадания внутрь стен после вертикального перемещения
-      resolve3DCollisions(playerPos, 0.62, playerHeight, false, !isGrounded, prevPlayerX, prevPlayerZ, playerVelY <= 0);
+        const prevPlayerY = playerPos.y;
+        const stepAllowance = (playerVelY > 0) ? 0.05 : (isGrounded ? 0.55 : 0.35);
+        const groundY = getWalkableY(playerPos.x, prevPlayerY, playerPos.z, stepAllowance, 0.32, playerVelY > 0);
+
+        if (playerVelY > 0 || playerPos.y > groundY + 0.06) {
+          if (isGrounded) peakAirY = playerPos.y;
+          playerVelY -= 24 * dt;
+          playerPos.y += playerVelY * dt;
+
+          if (playerVelY > 0 && !devCheats.noclip) {
+            const ceilY = getCeilingY(playerPos.x, prevPlayerY + playerHeight, playerPos.z, 0.24);
+            const maxFootY = Math.max(groundY, ceilY - playerHeight - 0.04);
+            if (playerPos.y > maxFootY) {
+              playerPos.y = maxFootY;
+              playerVelY = 0;
+            }
+          }
+
+          if (playerPos.y > peakAirY) peakAirY = playerPos.y;
+
+          const landY = (playerVelY <= 0) ? getWalkableY(playerPos.x, prevPlayerY, playerPos.z, 0.35, 0.32, false) : groundY;
+          if (playerVelY <= 0 && playerPos.y <= landY) {
+            const fallDist = peakAirY - landY;
+            playerPos.y = landY;
+            playerVelY = 0;
+            isGrounded = true;
+            peakAirY = landY;
+
+            if (!inBaseMode && fallDist > 3.2 && devFallGraceTimer <= 0) {
+              const fallDmg = applyIncomingDamage((fallDist - 3.0) * 10.5);
+              if (fallDmg > 0) {
+                hp -= fallDmg;
+                damageFlashTimer = Math.min(0.65, 0.25 + fallDist * 0.04);
+                camShake = Math.min(0.04, camShake + 0.012 + fallDist * 0.002);
+                playTone(95, 0.18, 'sawtooth', 0.11);
+                vibrate([55, 25, 55]);
+                updatePlayHUD();
+                if (hp <= 0) { diedByPoison = false; diedByBomb = false; diedByFall = true; gameOver(); return; }
+              }
+            }
+          } else {
+            isGrounded = false;
+          }
+        } else {
+          playerPos.y = THREE.MathUtils.lerp(playerPos.y, groundY, Math.min(1, dt * 22));
+          playerVelY = 0;
+          isGrounded = true;
+          peakAirY = playerPos.y;
+        }
+
+        if (!devCheats.noclip) {
+          resolve3DCollisions(playerPos, 0.62, playerHeight, false, !isGrounded, prevPlayerX, prevPlayerZ, playerVelY <= 0);
+        }
+      }
 
       const targetEye = isCrouching ? CROUCH_EYE_HEIGHT : EYE_HEIGHT;
       currentEyeHeight = THREE.MathUtils.lerp(currentEyeHeight, targetEye, Math.min(1, dt * 14));
 
-      // После выхода из базы ворота закрыты — обратно зайти нельзя до 5-го уровня (только в режиме Арены)
-      if (gameMode === 'ARENA' && !inBaseMode && roundStarted) {
+      // После выхода из базы ворота закрыты — обратно зайти нельзя до 5-го уровня (если не включён Noclip)
+      if (gameMode === 'ARENA' && !inBaseMode && roundStarted && !devCheats.noclip) {
         if (playerPos.x >= BASE_BOUNDS.minX - 0.6 && playerPos.x <= BASE_BOUNDS.maxX + 0.6 &&
             playerPos.z > BASE_BOUNDS.minZ - 0.7 && Math.abs(playerPos.y) < 2.0) {
           playerPos.z = BASE_BOUNDS.minZ - 0.7;
@@ -8425,7 +9243,13 @@ function initGame() {
         triggerCombatStartForCurrentRound();
       }
 
-      if (inBaseMode) {
+      if (devCheats.fly) {
+        levelBadge.textContent = `🕊️ Полёт (Y: ${playerPos.y.toFixed(1)}м)${devCheats.noclip ? ' • 👻' : ''}`;
+        levelBadge.style.color = '#EA80FC';
+      } else if (devCheats.noclip) {
+        levelBadge.textContent = '👻 Сквозь стены';
+        levelBadge.style.color = '#EA80FC';
+      } else if (inBaseMode) {
         levelBadge.textContent = '🛡️ Безопасная база';
         levelBadge.style.color = '#00E676';
       } else if (playerPos.y > 4.5) {
@@ -9392,6 +10216,17 @@ function initGame() {
       btnVoice.textContent = voiceOn ? '🗣️ ВКЛ' : '🔇 ВЫКЛ';
       if (!voiceOn) stopVoiceOver();
       else speakStoryLine('📡 СВЯЗНОЙ «ВЕКТОР-7»', 'Голосовая связь проверена, приём!', 'radio');
+    });
+  }
+  const btnVoiceTest = document.getElementById('btn-voice-test');
+  if (btnVoiceTest) {
+    btnVoiceTest.addEventListener('click', () => {
+      unlockIOSAudio();
+      if (!soundOn) { soundOn = true; btnSound.textContent = '🔊 ВКЛ'; }
+      if (!voiceOn) { voiceOn = true; if (btnVoice) btnVoice.textContent = '🗣️ ВКЛ'; }
+      speechSynthBroken = false;
+      onlineTtsBroken = false;
+      speakStoryLine('📡 СВЯЗНОЙ «ВЕКТОР-7»', 'Связной Вектор семь на связи! Озвучка работает!', 'radio');
     });
   }
 
