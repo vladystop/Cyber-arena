@@ -1432,6 +1432,21 @@
     line-height: 1.4;
   }
 
+
+  #cutscene-sub-box.voice-active,
+  #story-radio-box.voice-active {
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.42), 0 10px 28px rgba(0, 0, 0, 0.72);
+  }
+  .voice-wave-dot {
+    display: inline-block;
+    margin-left: 6px;
+    animation: voicePulse 0.65s ease-in-out infinite alternate;
+  }
+  @keyframes voicePulse {
+    from { opacity: 0.35; transform: scale(0.9); }
+    to   { opacity: 1;    transform: scale(1.15); }
+  }
+
 </style>
 </head>
 <body>
@@ -1722,6 +1737,10 @@
         <div class="settings-row">
           <span>Звуковые эффекты</span>
           <button class="small-act-btn" id="btn-sound" style="min-width:96px;">🔊 ВКЛ</button>
+        </div>
+        <div class="settings-row">
+          <span>Озвучка сюжета (Голос)</span>
+          <button class="small-act-btn" id="btn-voice" style="min-width:96px;">🗣️ ВКЛ</button>
         </div>
         <div class="settings-row">
           <span>Управление и раскладка</span>
@@ -2296,6 +2315,7 @@ function initGame() {
   let waveEnemiesLeft = 0;
   let spawnTimer = 0;
   let soundOn = true;
+  let voiceOn = true;
   let audioCtx = null;
 
   // ===================== 3D СЦЕНА =====================
@@ -2313,7 +2333,7 @@ function initGame() {
   scene.background = new THREE.Color(0x0b1020);
   scene.fog = new THREE.Fog(0x0b1020, 38, 125);
 
-  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 190);
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 240);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
@@ -3954,6 +3974,179 @@ function initGame() {
     } catch (_) {}
   }
 
+  // ===================== ОЗВУЧКА СЮЖЕТА (TTS + РАДИО-ЭФФЕКТЫ) =====================
+  const hasSpeechTTS = (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined');
+  let cachedRuVoices = [];
+  let voiceToken = 0;
+  let voiceSafetyTimer = null;
+  let activeVoiceUtterance = null;
+  let isVoiceSpeaking = false;
+
+  function loadRuVoices() {
+    if (!hasSpeechTTS) return;
+    try {
+      const all = window.speechSynthesis.getVoices() || [];
+      cachedRuVoices = all.filter(v => v && v.lang && v.lang.toLowerCase().startsWith('ru'));
+    } catch (_) {
+      cachedRuVoices = [];
+    }
+  }
+  if (hasSpeechTTS) {
+    loadRuVoices();
+    try { window.speechSynthesis.onvoiceschanged = loadRuVoices; } catch (_) {}
+  }
+
+  function playRadioSquelch(roleType) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; audioCtx = new AC(); }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      if (roleType === 'oracle') {
+        // Мрачный роботизированный сигнал ИИ «Оракул»
+        playTone(145, 0.16, 'sawtooth', 0.065);
+        setTimeout(() => playTone(112, 0.22, 'sawtooth', 0.055), 110);
+        return;
+      }
+      if (roleType === 'system') {
+        // Системный двойной сигнал криошлюза
+        playTone(920, 0.08, 'sine', 0.055);
+        setTimeout(() => playTone(680, 0.11, 'sine', 0.055), 95);
+        return;
+      }
+      // Короткий шум рации + бип для связного «Вектор-7»
+      const dur = 0.065;
+      const bufSize = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+      const srcNode = audioCtx.createBufferSource(); srcNode.buffer = buf;
+      const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 2.0;
+      const gain = audioCtx.createGain(); gain.gain.value = 0.09;
+      srcNode.connect(bp); bp.connect(gain); gain.connect(audioCtx.destination); srcNode.start();
+      playTone(1180, 0.05, 'triangle', 0.05);
+    } catch (_) {}
+  }
+
+  function cleanSpeechText(rawText) {
+    if (!rawText) return '';
+    return String(rawText)
+      .replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, ' ')
+      .replace(/[\u2600-\u27BF\uFE0F]/g, ' ')
+      .replace(/[«»\x22—•]/g, ' ')
+      .replace(/#0*(\d+)/g, 'номер $1')
+      .replace(/(\d+)\s*с(?![а-яё])/gi, '$1 секунд')
+      .replace(/(\d+)\/(\d+)/g, '$1 из $2')
+      .replace(/Сектора-0/gi, 'Сектора ноль')
+      .replace(/Сектор-0/gi, 'Сектор ноль')
+      .replace(/Вектор-7/gi, 'Вектор семь')
+      .replace(/Цербер-1/gi, 'Цербер один')
+      .replace(/(^|\s)ИИ(?=[\s,.!?]|$)/g, '$1искусственный интеллект')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function setVoiceActiveVisual(active, targetBoxId = null) {
+    const csBox = document.getElementById('cutscene-sub-box');
+    const rdBox = document.getElementById('story-radio-box');
+    if (csBox) csBox.classList.toggle('voice-active', active && targetBoxId === 'cutscene');
+    if (rdBox) rdBox.classList.toggle('voice-active', active && targetBoxId === 'radio');
+  }
+
+  function stopVoiceOver() {
+    voiceToken += 1;
+    isVoiceSpeaking = false;
+    activeVoiceUtterance = null;
+    clearTimeout(voiceSafetyTimer);
+    voiceSafetyTimer = null;
+    setVoiceActiveVisual(false);
+    if (hasSpeechTTS) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  }
+
+  function speakStoryLine(speaker, text, targetBoxId = 'radio', onFinish = null) {
+    stopVoiceOver();
+    const myToken = voiceToken;
+    const spUpper = String(speaker || '').toUpperCase();
+    const roleType = spUpper.includes('ОРАКУЛ') ? 'oracle' : (spUpper.includes('СИСТЕМА') ? 'system' : 'vector');
+
+    playRadioSquelch(roleType);
+
+    const cleaned = cleanSpeechText(text);
+    if (!soundOn || !voiceOn || !hasSpeechTTS || !cleaned) {
+      if (onFinish) onFinish();
+      return false;
+    }
+
+    try {
+      if (cachedRuVoices.length === 0) loadRuVoices();
+      const utt = new SpeechSynthesisUtterance(cleaned);
+      utt.lang = 'ru-RU';
+      utt.volume = 1.0;
+
+      if (roleType === 'oracle') {
+        utt.pitch = 0.64;
+        utt.rate = 0.94;
+      } else if (roleType === 'system') {
+        utt.pitch = 1.22;
+        utt.rate = 1.02;
+      } else {
+        utt.pitch = 1.0;
+        utt.rate = 1.08;
+      }
+
+      if (cachedRuVoices.length > 0) {
+        // Разводим голоса персонажей, если в системе доступно несколько русских голосов
+        let picked = cachedRuVoices[0];
+        if (roleType === 'oracle' && cachedRuVoices.length > 1) {
+          picked = cachedRuVoices.find(v => /yuri|dmitry|pavel|maxim|male/i.test(v.name)) || cachedRuVoices[cachedRuVoices.length - 1];
+        } else if (roleType === 'system') {
+          picked = cachedRuVoices.find(v => /milena|irina|svetlana|katya|female|google/i.test(v.name)) || cachedRuVoices[0];
+        } else {
+          picked = cachedRuVoices.find(v => /google|yuri|pavel|dmitry/i.test(v.name)) || cachedRuVoices[0];
+        }
+        utt.voice = picked;
+      }
+
+      let finished = false;
+      const doneOnce = () => {
+        if (finished || myToken !== voiceToken) return;
+        finished = true;
+        isVoiceSpeaking = false;
+        activeVoiceUtterance = null;
+        clearTimeout(voiceSafetyTimer);
+        voiceSafetyTimer = null;
+        setVoiceActiveVisual(false);
+        if (onFinish) onFinish();
+      };
+
+      utt.onstart = () => {
+        if (myToken !== voiceToken) return;
+        isVoiceSpeaking = true;
+        setVoiceActiveVisual(true, targetBoxId);
+      };
+      utt.onend = doneOnce;
+      utt.onerror = doneOnce;
+
+      activeVoiceUtterance = utt;
+      isVoiceSpeaking = true;
+      setVoiceActiveVisual(true, targetBoxId);
+
+      // Страховочный таймер на случай, если в Android WebView не сработает событие onend
+      const estMs = Math.max(3800, Math.min(13000, cleaned.length * 95 + 1600));
+      voiceSafetyTimer = setTimeout(doneOnce, estMs);
+
+      window.speechSynthesis.speak(utt);
+      return true;
+    } catch (_) {
+      isVoiceSpeaking = false;
+      setVoiceActiveVisual(false);
+      if (onFinish) onFinish();
+      return false;
+    }
+  }
+
   // ===================== СТРЕЛЬБА =====================
   const raycaster = new THREE.Raycaster();
 
@@ -3984,7 +4177,7 @@ function initGame() {
     else saveData.selectedWeapon = key;
     isReloading = false;
     setSniperZoom(false);
-    gunGroup.visible = true;
+    gunGroup.visible = (state === 'PLAY');
     gunAccentMat.color.setHex(WEAPONS[key].color);
     gunScope.visible = (key === 'sniper');
     gunLaserCoils.visible = (key === 'laser');
@@ -4654,6 +4847,23 @@ function initGame() {
     if (!inCutscene) {
       const csFade = document.getElementById('cutscene-fade');
       if (csFade) csFade.style.opacity = '0';
+    } else {
+      // Во время катсцены скрываем радиоперехват, баннеры и оружие с вспышкой
+      clearTimeout(storyRadioTimer);
+      const rBox = document.getElementById('story-radio-box');
+      if (rBox) rBox.classList.remove('show');
+      const lBan = document.getElementById('story-loot-banner');
+      if (lBan) lBan.classList.remove('show');
+      waveBannerEl.classList.remove('show');
+    }
+    if (activePlay) {
+      gunGroup.visible = Boolean(curWeaponKey && WEAPONS[curWeaponKey]);
+    } else {
+      gunGroup.visible = false;
+      muzzleTimer = 0;
+      muzzleMesh.visible = false;
+      muzzleLight.intensity = 0;
+      isFiring = false;
     }
     controlsEditorBar.classList.toggle('active', editingControls);
     crosshairEl.classList.toggle('active', activePlay && !inBaseMode);
@@ -4679,6 +4889,9 @@ function initGame() {
       bossStunBanner.classList.remove('show');
     }
     updatePcLockHint();
+    if (name === 'MENU' || name === 'STORY' || name === 'OVER') {
+      stopVoiceOver();
+    }
     if (name === 'MENU') {
       document.getElementById('story-objective-pill').classList.remove('show');
       document.getElementById('story-radio-box').classList.remove('show');
@@ -5792,7 +6005,7 @@ function initGame() {
     {
       id: 2,
       title: 'Глава 2: Полигон «Нео-Аркадия»',
-      desc: 'Ночной тактический полигон под открытым небом с двумя снайперскими башнями, эстакадой и бункерами.',
+      desc: 'Киберпанк-крыша посреди ночного мегаполиса: небоскрёбы, патрульный дирижабль, голо-билборды, ангары и вертоплощадка.',
       mapName: 'Ночной полигон Нео-Аркадия'
     },
     {
@@ -6010,10 +6223,17 @@ function initGame() {
       introCutscene: [
         {
           dur: 3.6,
-          from: [-28, 13, 28], to: [24, 11, -18],
-          lookFrom: [0, 3, 0], lookTo: [-34, 10.8, -30],
+          from: [-32, 16, 36], to: [26, 13, 18],
+          lookFrom: [0, 12, -38], lookTo: [0, 6, -12],
           speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
-          text: 'Мы на открытом ночном полигоне «Нео-Аркадия». На вышках засели снайперы! Перехвати 3 ретранслятора, чтобы заглушить их радар.'
+          text: 'Добро пожаловать на крышу полигона «Нео-Аркадия»! Вокруг огни мегаполиса, а сверху кружит дирижабль «Оракула».'
+        },
+        {
+          dur: 3.2,
+          from: [16, 9, -6], to: [-18, 11, -14],
+          lookFrom: [0, 1.5, -40], lookTo: [-34, 10.8, -30],
+          speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FF2A85',
+          text: 'На башнях засели снайперы! Перехвати 3 ретранслятора (включая вертолётную площадку на севере), чтобы заглушить их радар.'
         }
       ],
       radioStart: [
@@ -6659,10 +6879,10 @@ function initGame() {
         wallCol: 0x162436, blockCol: 0x20344c, neonA: 0x00e5ff, neonB: 0xff3d57
       },
       2: {
-        bg: 0x070d1c, fog: 0x070d1c, fogNear: 32, fogFar: 118,
-        hemiSky: 0x80d8ff, hemiGnd: 0x101c30, hemiInt: 0.72, dirInt: 0.68,
-        floorBg: '#101a2e', floorLine: 'rgba(0,230,118,0.24)',
-        wallCol: 0x1a2742, blockCol: 0x273a5e, neonA: 0x00e676, neonB: 0x00e5ff
+        bg: 0x070618, fog: 0x090720, fogNear: 28, fogFar: 142,
+        hemiSky: 0x7c8cff, hemiGnd: 0x130b24, hemiInt: 0.64, dirInt: 0.56,
+        floorBg: '#0c1020', floorLine: 'rgba(0,229,255,0.18)',
+        wallCol: 0x171b33, blockCol: 0x232a4a, neonA: 0x00e5ff, neonB: 0xff2a85
       },
       3: {
         bg: 0x160904, fog: 0x160904, fogNear: 20, fogFar: 92,
@@ -6768,43 +6988,203 @@ function initGame() {
       addStoryLight(0x00e5ff, 2.0, 28,  16, 4.8, 2, 'pulse');
       addStoryLight(0xff3d57, 2.4, 30, 0, 4.8, -28, 'alarm');
     } else if (chapterId === 2) {
-      // ===== ГЛАВА 2: НОЧНОЙ ПОЛИГОН «НЕО-АРКАДИЯ» =====
+      // ===== ГЛАВА 2: КИБЕРПАНК-КРЫША «НЕО-АРКАДИЯ» (НЕБОСКРЁБЫ, ДИРИЖАБЛЬ, БИЛБОРДЫ, БУНКЕРЫ, ВЕРТОПЛОЩАДКА) =====
+      const chNeonGold  = new THREE.MeshBasicMaterial({ color: 0xffc400 });
+      const chNeonGreen = new THREE.MeshBasicMaterial({ color: 0x00e676 });
+      const chContainerRed  = new THREE.MeshStandardMaterial({ color: 0x3b1a2e, roughness: 0.55, metalness: 0.45 });
+      const chContainerTeal = new THREE.MeshStandardMaterial({ color: 0x163142, roughness: 0.55, metalness: 0.45 });
+      const chContainerGold = new THREE.MeshStandardMaterial({ color: 0x3d3018, roughness: 0.55, metalness: 0.45 });
+
+      // 1. Две снайперские вышки со световыми антеннами-шпилями на вершине
       TOWERS = [
         { cx: -34, cz: -30, accent: chNeonA },
         { cx:  34, cz:  26, accent: chNeonB }
       ];
-      TOWERS.forEach(t => buildClimbableTower(t.cx, t.cz, t.accent));
+      TOWERS.forEach(t => {
+        buildClimbableTower(t.cx, t.cz, t.accent);
+        addDecoBox(t.cx - 4.8, 15.2, t.cz - 4.8, 0.25, 7.0, 0.25, chWallMat);
+        const tip = addDecoBox(t.cx - 4.8, 18.8, t.cz - 4.8, 0.55, 0.55, 0.55, t.accent);
+        storyAnimProps.push({ kind: 'blink', mesh: tip, speed: 4.0, phase: t.cx });
+      });
 
-      // Неоновые звёзды / высотные огни в небе полигона
-      const starGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
-      for (let s = 0; s < 36; s++) {
-        const sm = new THREE.Mesh(starGeo, s % 2 === 0 ? chNeonA : chNeonB);
-        sm.position.set((Math.sin(s * 12.7) * 55), 24 + (s % 7) * 2.5, (Math.cos(s * 9.3) * 55));
-        scene.add(sm); arenaDecoMeshes.push(sm);
-      }
+      // 2. Панорама ночного киберпанк-мегаполиса за стенами крыши (28 небоскрёбов со светящимися окнами!)
+      const skylineTex = (() => {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#090b18'; ctx.fillRect(0, 0, 128, 256);
+        for (let y = 10; y < 246; y += 16) {
+          for (let x = 8; x < 120; x += 18) {
+            const r = ((x * 37 + y * 17) % 19);
+            if (r < 6) {
+              ctx.fillStyle = r < 2 ? '#00e5ff' : (r < 4 ? '#ff2a85' : '#ffc400');
+              ctx.fillRect(x, y, 11, 7);
+            } else if (r < 9) {
+              ctx.fillStyle = 'rgba(130, 170, 255, 0.22)';
+              ctx.fillRect(x, y, 11, 7);
+            }
+          }
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        return t;
+      })();
+      const skyBldgMat = new THREE.MeshBasicMaterial({ map: skylineTex });
+      const skylineCoords = [
+        [-78,-74,16,52,16], [-48,-82,18,64,14], [-18,-80,14,46,16], [12,-84,20,70,18], [44,-78,16,56,16], [76,-72,18,48,18],
+        [-82,-38,16,58,18], [-78, -6,14,44,16], [-84, 28,18,62,18], [-76, 62,16,50,16],
+        [ 82,-38,16,60,18], [ 78, -4,14,48,16], [ 84, 30,18,66,18], [ 76, 64,16,52,16],
+        [-48, 82,18,54,16], [-14, 80,16,42,14], [ 20, 84,20,60,18], [ 52, 78,16,46,16]
+      ];
+      skylineCoords.forEach(([sx, sz, sw, sh, sd], idx) => {
+        const bMesh = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), skyBldgMat);
+        bMesh.position.set(sx, sh / 2 - 4, sz);
+        scene.add(bMesh); arenaDecoMeshes.push(bMesh);
+        const capCol = idx % 3 === 0 ? chNeonA : (idx % 3 === 1 ? chNeonB : chNeonGold);
+        addDecoBox(sx, sh - 3.9, sz, sw + 0.3, 0.45, sd + 0.3, capCol);
+      });
 
-      // Центральный небесный мост (y = 3.6) с арками
+      // 3. Патрульный кибер-дирижабль в ночном небе + 2 качающихся прожекторных луча
+      const blimpGroup = new THREE.Group();
+      const blimpHull = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.4, 1.8, 15.0, 12),
+        new THREE.MeshStandardMaterial({ color: 0x14182a, roughness: 0.4, metalness: 0.7 })
+      );
+      blimpHull.rotation.x = Math.PI / 2;
+      const blimpStripeL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 12.5), chNeonB);
+      blimpStripeL.position.set(-2.35, 0, 0);
+      const blimpStripeR = blimpStripeL.clone(); blimpStripeR.position.x = 2.35;
+      const blimpCone = new THREE.Mesh(
+        new THREE.ConeGeometry(7.5, 22, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false })
+      );
+      blimpCone.position.set(0, -12.5, 0);
+      blimpGroup.add(blimpHull, blimpStripeL, blimpStripeR, blimpCone);
+      blimpGroup.position.set(42, 31, 0);
+      scene.add(blimpGroup); arenaDecoMeshes.push(blimpGroup);
+      storyAnimProps.push({ kind: 'orbit', mesh: blimpGroup, radius: 46, baseY: 31, speed: 0.14, phase: 0.8 });
+
+      // Два зенитных прожектора на углах крыши, скользящие по небу
+      [[-56, -56, 0x00e5ff, 0], [56, 56, 0xff2a85, 2.2]].forEach(([px, pz, colHex, ph]) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(px, 8.6, pz);
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(6.5, 42, 14, 1, true),
+          new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+        );
+        cone.position.y = 21;
+        cone.rotation.z = Math.PI;
+        pivot.add(cone);
+        scene.add(pivot); arenaDecoMeshes.push(pivot);
+        storyAnimProps.push({ kind: 'sway', mesh: pivot, baseX: (pz < 0 ? 0.35 : -0.35), baseZ: (px < 0 ? -0.35 : 0.35), amp: 0.28, speed: 0.55, phase: ph });
+      });
+
+      // 4. Огромные неоновые голо-билборды на стенах периметра полигона
+      const makeBillboardTex = (title, sub, colA, colB) => {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 192;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#090c1c'; ctx.fillRect(0, 0, 512, 192);
+        ctx.strokeStyle = colA; ctx.lineWidth = 8; ctx.strokeRect(8, 8, 496, 176);
+        ctx.fillStyle = colA; ctx.font = 'bold 54px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(title, 256, 92);
+        ctx.fillStyle = colB; ctx.font = 'bold 28px monospace';
+        ctx.fillText(sub, 256, 144);
+        return new THREE.CanvasTexture(c);
+      };
+      const bbNorth = new THREE.Mesh(
+        new THREE.PlaneGeometry(26, 9.5),
+        new THREE.MeshBasicMaterial({ map: makeBillboardTex('NEO-ARCADIA', 'SECTOR 02 • PROVING GROUND', '#00e5ff', '#ff2a85') })
+      );
+      bbNorth.position.set(0, 12.5, -59.2); scene.add(bbNorth); arenaDecoMeshes.push(bbNorth);
+      const bbWest = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 9.0),
+        new THREE.MeshBasicMaterial({ map: makeBillboardTex('ORACLE CORP', 'AUTONOMOUS DEFENSE NET', '#ff2a85', '#ffc400') })
+      );
+      bbWest.rotation.y = Math.PI / 2; bbWest.position.set(-59.2, 12.2, 0); scene.add(bbWest); arenaDecoMeshes.push(bbWest);
+      const bbEast = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 9.0),
+        new THREE.MeshBasicMaterial({ map: makeBillboardTex('CYBER SECTOR', 'COMBAT RANGE // LIVE FIRE', '#00e676', '#00e5ff') })
+      );
+      bbEast.rotation.y = -Math.PI / 2; bbEast.position.set(59.2, 12.2, 0); scene.add(bbEast); arenaDecoMeshes.push(bbEast);
+
+      // 5. Центральная неоновая эстакада (y = 3.6) с светящимися воротами-арками и вращающимся голо-кольцом
       addSolidBox(-14, 14, 3.25, 3.6, -2.5, 2.5, bridgeMat, true);
       addRamp(-23, -14, -2.5, 2.5, 'x', -23, -14, 0, 3.6, rampMat);
       addRamp( 14,  23, -2.5, 2.5, 'x',  23,  14, 0, 3.6, rampMat);
-      addDecoBox(0, 3.45, -2.55, 28, 0.14, 0.14, chNeonA);
-      addDecoBox(0, 3.45,  2.55, 28, 0.14, 0.14, chNeonA);
-      [-12, 0, 12].forEach(ax => {
-        addDecoBox(ax, 6.2, -2.5, 0.4, 5.2, 0.4, chWallMat);
-        addDecoBox(ax, 6.2,  2.5, 0.4, 5.2, 0.4, chWallMat);
-        addDecoBox(ax, 8.8,  0,   0.4, 0.4, 5.4, chNeonB);
+      addDecoBox(0, 3.45, -2.55, 28, 0.16, 0.16, chNeonA);
+      addDecoBox(0, 3.45,  2.55, 28, 0.16, 0.16, chNeonB);
+      [-13, -5, 5, 13].forEach((ax, idx) => {
+        addDecoBox(ax, 6.2, -2.5, 0.42, 5.2, 0.42, chWallMat);
+        addDecoBox(ax, 6.2,  2.5, 0.42, 5.2, 0.42, chWallMat);
+        addDecoBox(ax, 8.8,  0,   0.38, 0.38, 5.4, idx % 2 === 0 ? chNeonA : chNeonB);
+      });
+      const centerHoloRing = new THREE.Mesh(
+        new THREE.TorusGeometry(3.2, 0.12, 8, 28),
+        chNeonB
+      );
+      centerHoloRing.position.set(0, 10.6, 0);
+      scene.add(centerHoloRing); arenaDecoMeshes.push(centerHoloRing);
+      storyAnimProps.push({ kind: 'spinY', mesh: centerHoloRing, speed: 0.9 });
+
+      // 6. Посадочная площадка дронов «H» на севере полигона (вокруг терминала 0, -40)
+      const heliOuter = new THREE.Mesh(
+        new THREE.RingGeometry(8.2, 8.8, 36),
+        new THREE.MeshBasicMaterial({ color: 0xffc400, side: THREE.DoubleSide })
+      );
+      heliOuter.rotation.x = -Math.PI / 2; heliOuter.position.set(0, 0.06, -40);
+      scene.add(heliOuter); arenaDecoMeshes.push(heliOuter);
+      addDecoBox(-3.0, 0.06, -40, 0.9, 0.04, 6.4, chNeonGold);
+      addDecoBox( 3.0, 0.06, -40, 0.9, 0.04, 6.4, chNeonGold);
+      addDecoBox( 0.0, 0.06, -40, 6.0, 0.04, 0.9, chNeonGold);
+      [[-7.5, -47.5], [7.5, -47.5], [-7.5, -32.5], [7.5, -32.5]].forEach(([hx, hz], idx) => {
+        const hLed = addDecoBox(hx, 0.35, hz, 0.5, 0.5, 0.5, chNeonGold);
+        storyAnimProps.push({ kind: 'blink', mesh: hLed, speed: 5.0, phase: idx });
       });
 
-      // Тактические укрытия (НИ ОДНО не пересекается с терминалами 2.1: [-30,10], [30,10], [0,-40]!)
-      [[-14, 16], [14, 16], [-16, -16], [16, -16], [0, -28], [0, 30]].forEach(([ux, uz]) => {
-        addSolidBox(ux - 3.2, ux + 3.2, 0, 1.6, uz - 0.7, uz + 0.7, chBlockMat);
-        addDecoBox(ux, 1.65, uz, 6.4, 0.1, 1.45, chNeonB);
+      // 7. Два сквозных тактических ангара-бункера (не пересекаются ни с одним терминалом/спавном!)
+      [
+        { x1: -46, x2: -34, z1: 22, z2: 34, neon: chNeonA },
+        { x1:  34, x2:  46, z1: -36, z2: -24, neon: chNeonB }
+      ].forEach(hg => {
+        const h = 4.2, t = 0.65;
+        addSolidBox(hg.x1, hg.x1 + t, 0, h, hg.z1, hg.z2, chWallMat);
+        addSolidBox(hg.x2 - t, hg.x2, 0, h, hg.z1, hg.z2, chWallMat);
+        addSolidBox(hg.x1, hg.x2, h - 0.35, h, hg.z1, hg.z2, bridgeMat, true);
+        addDecoBox((hg.x1 + hg.x2) / 2, h + 0.06, hg.z1, hg.x2 - hg.x1, 0.16, 0.16, hg.neon);
+        addDecoBox((hg.x1 + hg.x2) / 2, h + 0.06, hg.z2, hg.x2 - hg.x1, 0.16, 0.16, hg.neon);
       });
 
-      // Прожекторные вышки-фонари по периметру
-      [[-36, 36], [36, -36], [0, 0]].forEach(([lx, lz]) => {
-        addStoryLight(0x00e676, 1.8, 36, lx, 8.0, lz, 'pulse');
+      // 8. Стилизованные грузовые контейнеры-укрытия (разных цветов, с неоновой обводкой и штабелями)
+      const cargoContainers = [
+        { x: -14, z:  16, w: 6.2, h: 2.3, d: 2.2, mat: chContainerTeal, neon: chNeonA },
+        { x:  14, z:  16, w: 6.2, h: 2.3, d: 2.2, mat: chContainerRed,  neon: chNeonB },
+        { x: -16, z: -16, w: 6.2, h: 2.3, d: 2.2, mat: chContainerGold, neon: chNeonGold },
+        { x:  16, z: -16, w: 6.2, h: 2.3, d: 2.2, mat: chContainerTeal, neon: chNeonA },
+        { x:   0, z: -24, w: 7.0, h: 1.7, d: 1.8, mat: chContainerRed,  neon: chNeonB },
+        { x:   0, z:  30, w: 7.0, h: 1.7, d: 1.8, mat: chContainerTeal, neon: chNeonA },
+        { x: -42, z:  -4, w: 2.4, h: 2.5, d: 6.4, mat: chContainerRed,  neon: chNeonB },
+        { x:  42, z:   0, w: 2.4, h: 2.5, d: 6.4, mat: chContainerGold, neon: chNeonGold }
+      ];
+      cargoContainers.forEach(c => {
+        addSolidBox(c.x - c.w / 2, c.x + c.w / 2, 0, c.h, c.z - c.d / 2, c.z + c.d / 2, c.mat, true);
+        addDecoBox(c.x, c.h + 0.05, c.z, c.w + 0.08, 0.1, c.d + 0.08, c.neon);
+        addDecoBox(c.x, c.h * 0.5, c.z + c.d / 2 + 0.03, c.w * 0.72, 0.14, 0.04, c.neon);
+        addDecoBox(c.x, c.h * 0.5, c.z - c.d / 2 - 0.03, c.w * 0.72, 0.14, 0.04, c.neon);
       });
+
+      // 9. Светящаяся взлётная разметка центральной аллеи + фонарные столбы вдоль старта
+      addDecoBox(0, 0.04, 24, 3.6, 0.03, 36, new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.16 }));
+      [[-8, 38], [8, 38], [-8, 22], [8, 22], [-22, -28], [22, -28]].forEach(([fx, fz], idx) => {
+        addSolidBox(fx - 0.25, fx + 0.25, 0, 5.4, fz - 0.25, fz + 0.25, chWallMat);
+        addDecoBox(fx, 5.5, fz, 1.3, 0.22, 0.55, idx % 2 === 0 ? chNeonA : chNeonB);
+      });
+
+      // 10. Контрастное киберпанк-освещение (циан + маджента + янтарь на вертоплощадке)
+      addStoryLight(0x00e5ff, 2.2, 38, -22, 7.5, 22, 'pulse');
+      addStoryLight(0xff2a85, 2.2, 38,  22, 7.5, 22, 'pulse');
+      addStoryLight(0xff2a85, 2.4, 42,   0, 9.0,  0, 'pulse');
+      addStoryLight(0xffc400, 2.2, 36,   0, 6.5, -40, 'pulse');
+      addStoryLight(0x00e5ff, 2.0, 34, -34, 12.0, -30, 'pulse');
+      addStoryLight(0xff2a85, 2.0, 34,  34, 12.0,  26, 'pulse');
     } else if (chapterId === 3) {
       // ===== ГЛАВА 3: ИНДУСТРИАЛЬНЫЙ РЕАКТОРНЫЙ ЦЕХ (ВРАЩАЮЩЕЕСЯ ЯДРО + ПЛАЗМА-КАНАЛЫ) =====
       // Центральная колонна реактора + вращающиеся огненные энергокольца!
@@ -6958,7 +7338,9 @@ function initGame() {
     shotIdx: 0,
     shotTime: 0,
     onDone: null,
-    lastCharCount: 0
+    lastCharCount: 0,
+    voiceDone: true,
+    voiceDoneAt: 0
   };
 
   function startStoryCutscene(stampTitle, shots, onDone) {
@@ -6972,11 +7354,13 @@ function initGame() {
     cutsceneState.shotTime = 0;
     cutsceneState.onDone = onDone;
     cutsceneState.lastCharCount = 0;
+    cutsceneState.voiceDone = true;
+    cutsceneState.voiceDoneAt = 0;
 
     const stEl = document.getElementById('cutscene-stamp');
     if (stEl) stEl.textContent = stampTitle || 'СЮЖЕТНАЯ КАМПАНИЯ';
-    applyCutsceneShotUI(shots[0]);
     showScreen('CUTSCENE');
+    applyCutsceneShotUI(shots[0]);
   }
 
   function applyCutsceneShotUI(shot) {
@@ -6985,19 +7369,30 @@ function initGame() {
     const box = document.getElementById('cutscene-sub-box');
     const fade = document.getElementById('cutscene-fade');
     if (spEl) {
-      spEl.textContent = shot.speaker || '📡 СВЯЗЬ';
+      spEl.innerHTML = `${shot.speaker || '📡 СВЯЗЬ'}${(soundOn && voiceOn && hasSpeechTTS) ? '<span class="voice-wave-dot">🔊</span>' : ''}`;
       spEl.style.color = shot.color || '#00E5FF';
     }
     if (box) box.style.borderColor = shot.color || '#00E5FF';
     if (txEl) txEl.textContent = '';
     if (fade) fade.style.opacity = shot.fadeFromBlack ? '1' : '0';
     cutsceneState.lastCharCount = 0;
-    playTone(520, 0.08, 'sine', 0.05);
+    cutsceneState.voiceDone = false;
+    cutsceneState.voiceDoneAt = 0;
+
+    const startedVoice = speakStoryLine(shot.speaker, shot.text, 'cutscene', () => {
+      cutsceneState.voiceDone = true;
+      cutsceneState.voiceDoneAt = cutsceneState.shotTime;
+    });
+    if (!startedVoice) {
+      cutsceneState.voiceDone = true;
+      cutsceneState.voiceDoneAt = 0;
+    }
   }
 
   function finishStoryCutscene() {
     if (!cutsceneState.active) return;
     cutsceneState.active = false;
+    stopVoiceOver();
     const cb = cutsceneState.onDone;
     cutsceneState.onDone = null;
     const fade = document.getElementById('cutscene-fade');
@@ -7033,17 +7428,22 @@ function initGame() {
       if (fade) fade.style.opacity = String(clamp(1 - (cutsceneState.shotTime / 1.35), 0, 1));
     }
 
-    // Эффект печатной машинки для субтитров
+    // Эффект печатной машинки для субтитров (без пищания, пока диктор озвучивает реплику)
     const fullText = shot.text || '';
-    const chars = Math.min(fullText.length, Math.floor(cutsceneState.shotTime * 38));
+    const chars = Math.min(fullText.length, Math.floor(cutsceneState.shotTime * 34));
     if (chars !== cutsceneState.lastCharCount) {
       cutsceneState.lastCharCount = chars;
       const txEl = document.getElementById('cutscene-text');
       if (txEl) txEl.textContent = fullText.slice(0, chars);
-      if (chars % 5 === 0) playTone(780, 0.015, 'triangle', 0.018);
+      if (chars % 5 === 0 && !isVoiceSpeaking) playTone(780, 0.015, 'triangle', 0.018);
     }
 
-    if (cutsceneState.shotTime >= dur) {
+    // Ждём пока камера долетит И голос договорит фразу (с паузой 0.35с и защитным лимитом времени)
+    const maxWait = Math.max(dur + 4.8, dur * 2.1);
+    const voiceFinishedWithBreath = cutsceneState.voiceDone && (cutsceneState.voiceDoneAt === 0 || (cutsceneState.shotTime - cutsceneState.voiceDoneAt) >= 0.35);
+    const readyForNext = (cutsceneState.shotTime >= dur && voiceFinishedWithBreath) || (cutsceneState.shotTime >= maxWait);
+
+    if (readyForNext) {
       cutsceneState.shotIdx += 1;
       cutsceneState.shotTime = 0;
       if (cutsceneState.shotIdx >= cutsceneState.shots.length) {
@@ -7077,13 +7477,20 @@ function initGame() {
     const spEl = document.getElementById('radio-speaker');
     const txEl = document.getElementById('radio-text');
     if (!box || !spEl || !txEl) return;
-    spEl.textContent = speaker;
+    spEl.innerHTML = `${speaker || '📡 СВЯЗЬ'}${(soundOn && voiceOn && hasSpeechTTS) ? '<span class="voice-wave-dot">🔊</span>' : ''}`;
     spEl.style.color = color || '#00E5FF';
     box.style.borderColor = color || '#00E5FF';
     txEl.textContent = text;
     box.classList.add('show');
+
+    const holdMs = Math.max(duration, 2400 + (text ? text.length * 64 : 0));
     clearTimeout(storyRadioTimer);
-    storyRadioTimer = setTimeout(() => box.classList.remove('show'), duration);
+    storyRadioTimer = setTimeout(() => box.classList.remove('show'), holdMs);
+
+    speakStoryLine(speaker, text, 'radio', () => {
+      clearTimeout(storyRadioTimer);
+      storyRadioTimer = setTimeout(() => box.classList.remove('show'), 1400);
+    });
   }
 
   function showStoryLootBanner(text, color = '#00E5FF') {
@@ -7341,6 +7748,13 @@ function initGame() {
     tracers.forEach(t => scene.remove(t.line)); tracers.length = 0;
     clearFallingBombs();
     clearStoryWorldObjects();
+    clearTimeout(storyRadioTimer);
+    const oldRadioBox = document.getElementById('story-radio-box');
+    if (oldRadioBox) oldRadioBox.classList.remove('show');
+    muzzleTimer = 0;
+    muzzleMesh.visible = false;
+    muzzleLight.intensity = 0;
+    gunGroup.visible = false;
 
     poisonWaveActive = false;
     bombRainActive = false;
@@ -8794,6 +9208,15 @@ function initGame() {
           ap.mesh.position.y = ap.baseY + Math.sin(clockTime * ap.speed + ap.phase) * ap.amp;
         } else if (ap.kind === 'blink') {
           ap.mesh.visible = Math.sin(clockTime * ap.speed + ap.phase) > -0.25;
+        } else if (ap.kind === 'orbit') {
+          const ang = clockTime * ap.speed + ap.phase;
+          ap.mesh.position.x = Math.cos(ang) * ap.radius;
+          ap.mesh.position.z = Math.sin(ang) * ap.radius;
+          ap.mesh.position.y = ap.baseY + Math.sin(clockTime * 1.4 + ap.phase) * 1.1;
+          ap.mesh.rotation.y = -ang;
+        } else if (ap.kind === 'sway') {
+          ap.mesh.rotation.z = ap.baseZ + Math.sin(clockTime * ap.speed + ap.phase) * ap.amp;
+          ap.mesh.rotation.x = ap.baseX + Math.cos(clockTime * ap.speed * 0.7 + ap.phase) * (ap.amp * 0.6);
         }
       }
     }
@@ -8914,8 +9337,8 @@ function initGame() {
       persistSave(false);
     }
   }
-  window.addEventListener('beforeunload', saveProgressOnExit);
-  window.addEventListener('pagehide', saveProgressOnExit);
+  window.addEventListener('beforeunload', () => { stopVoiceOver(); saveProgressOnExit(); });
+  window.addEventListener('pagehide', () => { stopVoiceOver(); saveProgressOnExit(); });
 
   document.getElementById('btn-reset-save').addEventListener('click', () => {
     if (confirm('Точно сбросить все монеты, рекорд и прокачку?')) {
@@ -8959,7 +9382,18 @@ function initGame() {
   btnSound.addEventListener('click', () => {
     soundOn = !soundOn;
     btnSound.textContent = soundOn ? '🔊 ВКЛ' : '🔇 ВЫКЛ';
+    if (!soundOn) stopVoiceOver();
   });
+
+  const btnVoice = document.getElementById('btn-voice');
+  if (btnVoice) {
+    btnVoice.addEventListener('click', () => {
+      voiceOn = !voiceOn;
+      btnVoice.textContent = voiceOn ? '🗣️ ВКЛ' : '🔇 ВЫКЛ';
+      if (!voiceOn) stopVoiceOver();
+      else speakStoryLine('📡 СВЯЗНОЙ «ВЕКТОР-7»', 'Голосовая связь проверена, приём!', 'radio');
+    });
+  }
 
   document.getElementById('btn-open-story').addEventListener('click', () => {
     selectedStoryChapterTab = Math.min(5, Math.floor(((saveData.storyProgress.unlockedMission || 1) - 1) / 3) + 1);
