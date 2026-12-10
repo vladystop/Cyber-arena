@@ -1566,6 +1566,66 @@
   }
   .dev-act-btn:active { transform: scale(0.96); }
 
+  /* ===================== HUD СУПЕР-БОССА ИИ «ОРАКУЛ» ===================== */
+  #oracle-boss-hud {
+    position: fixed;
+    left: 50%;
+    top: max(42px, calc(env(safe-area-inset-top) + 34px));
+    transform: translateX(-50%);
+    z-index: 18;
+    pointer-events: none;
+    width: min(440px, 84vw);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    background: rgba(16, 4, 24, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1.5px solid #FF1744;
+    border-radius: 14px;
+    padding: 7px 12px;
+    box-shadow: 0 0 24px rgba(255, 23, 68, 0.42);
+  }
+  #oracle-boss-hud.show { display: flex; }
+  .oracle-hud-top {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+  }
+  .oracle-hp-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+    border: 1px solid rgba(255, 23, 68, 0.45);
+  }
+  #oracle-hp-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #D500F9, #FF1744, #FF9100);
+    transition: width 0.12s ease;
+    box-shadow: 0 0 12px rgba(255, 23, 68, 0.75);
+  }
+  #oracle-warn-line {
+    font-size: 11px;
+    font-weight: 900;
+    color: #FFD740;
+    text-align: center;
+    min-height: 14px;
+    letter-spacing: 0.3px;
+    text-shadow: 0 0 10px rgba(255, 215, 64, 0.65);
+  }
+  #oracle-warn-line.danger {
+    color: #FF5252;
+    text-shadow: 0 0 12px rgba(255, 23, 68, 0.9);
+  }
+
   @keyframes voicePulse {
     from { opacity: 0.35; transform: scale(0.9); }
     to   { opacity: 1;    transform: scale(1.15); }
@@ -1672,6 +1732,15 @@
 </div>
 
 <div id="story-objective-pill">🎯 Задача: ...</div>
+<div id="oracle-boss-hud">
+  <div class="oracle-hud-top">
+    <span style="color:#FF5252;">🖥️ СУПЕР-БОСС ИИ «ОРАКУЛ»</span>
+    <span id="oracle-phase-tag" style="color:#EA80FC;">ФАЗА 1</span>
+    <span id="oracle-hp-val" style="color:#FFFFFF;">3800 / 3800</span>
+  </div>
+  <div class="oracle-hp-track"><div id="oracle-hp-fill"></div></div>
+  <div id="oracle-warn-line">🎯 Стреляй в центральный экран-глаз (крит ×1.5)!</div>
+</div>
 <div id="story-radio-box">
   <div class="radio-speaker" id="radio-speaker" style="color:#00E5FF;">📡 СВЯЗНОЙ «ВЕКТОР-7»</div>
   <div class="radio-text" id="radio-text">Связь установлена...</div>
@@ -3430,7 +3499,724 @@ function initGame() {
     }
   }
 
+  // ===================== СУПЕР-БОСС ИИ-КОМПЬЮТЕР «ОРАКУЛ» =====================
+  const oracleHazards = {
+    laserWarnMesh: null,
+    laserAimLine: null,
+    laserBeamGroup: null,
+    slams: [],      // { x, y, z, radius, armSide, state, timer, dur, fistGroup, boomMesh, ringMesh, fillMesh, hitDone }
+    shockwaves: []  // { mesh, mat, radius, maxRadius, life, maxLife }
+  };
+
+  function clearOracleBossEffects() {
+    if (oracleHazards.laserWarnMesh) { scene.remove(oracleHazards.laserWarnMesh); oracleHazards.laserWarnMesh = null; }
+    if (oracleHazards.laserAimLine) { scene.remove(oracleHazards.laserAimLine); oracleHazards.laserAimLine = null; }
+    if (oracleHazards.laserBeamGroup) { scene.remove(oracleHazards.laserBeamGroup); oracleHazards.laserBeamGroup = null; }
+    for (let i = 0; i < oracleHazards.slams.length; i++) {
+      const s = oracleHazards.slams[i];
+      if (s.fistGroup) scene.remove(s.fistGroup);
+      if (s.boomMesh) scene.remove(s.boomMesh);
+      if (s.ringMesh) scene.remove(s.ringMesh);
+      if (s.fillMesh) scene.remove(s.fillMesh);
+    }
+    oracleHazards.slams.length = 0;
+    for (let i = 0; i < oracleHazards.shockwaves.length; i++) {
+      scene.remove(oracleHazards.shockwaves[i].mesh);
+    }
+    oracleHazards.shockwaves.length = 0;
+  }
+
+  function drawOracleScreenFace(ctx, mode, hpRatio, pulseT) {
+    const w = 512, h = 256;
+    ctx.fillStyle = '#07030e';
+    ctx.fillRect(0, 0, w, h);
+
+    // Сканлайны монитора
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 2);
+
+    const accent = mode === 'laser' ? '#FF1744'
+                 : mode === 'slam'  ? '#FF9100'
+                 : mode === 'spawn' ? '#00E5FF'
+                 : (hpRatio < 0.5 ? '#FF3D00' : '#E040FB');
+
+    // Рамка монитора
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+
+    // Цифровые эквалайзер-столбцы по бокам экрана
+    ctx.fillStyle = accent;
+    for (let b = 0; b < 6; b++) {
+      const bh = 24 + Math.abs(Math.sin(pulseT * 6 + b * 1.1)) * 96;
+      ctx.fillRect(28 + b * 15, h / 2 - bh / 2, 9, bh);
+      ctx.fillRect(w - 37 - b * 15, h / 2 - bh / 2, 9, bh);
+    }
+
+    // Центральный кибернетический глаз ИИ
+    const cx = w / 2, cy = 114;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 42 + Math.sin(pulseT * 8) * 3, 0, Math.PI * 2);
+    ctx.fillStyle = mode === 'laser' ? 'rgba(255, 23, 68, 0.45)' : 'rgba(224, 64, 251, 0.22)';
+    ctx.fill();
+    ctx.stroke();
+
+    // Зрачок
+    const pupilR = mode === 'laser' ? 24 : (mode === 'slam' ? 18 : 14);
+    ctx.beginPath();
+    ctx.arc(cx, cy, pupilR, 0, Math.PI * 2);
+    ctx.fillStyle = mode === 'laser' ? '#FFFFFF' : accent;
+    ctx.fill();
+
+    // Прицельное перекрестие на глазу при лазере или ударе
+    if (mode === 'laser' || mode === 'slam') {
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 78, cy); ctx.lineTo(cx - 46, cy);
+      ctx.moveTo(cx + 46, cy); ctx.lineTo(cx + 78, cy);
+      ctx.moveTo(cx, cy - 72); ctx.lineTo(cx, cy - 46);
+      ctx.moveTo(cx, cy + 46); ctx.lineTo(cx, cy + 72);
+      ctx.stroke();
+    }
+
+    // Трещины при низком HP
+    if (hpRatio < 0.5) {
+      ctx.strokeStyle = 'rgba(255, 230, 230, 0.75)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(140, 22); ctx.lineTo(185, 78); ctx.lineTo(168, 128);
+      ctx.moveTo(380, 240); ctx.lineTo(342, 175); ctx.lineTo(368, 130);
+      ctx.stroke();
+    }
+
+    // Текстовая строка статуса снизу монитора
+    const label = mode === 'laser' ? '>>> MEGA LASER OVERLOAD <<<'
+                : mode === 'slam'  ? '>>> SEISMIC HAND SLAM <<<'
+                : mode === 'spawn' ? '>>> DEPLOYING COMBAT UNITS <<<'
+                : (hpRatio < 0.5 ? 'ORACLE AI // CRITICAL RAGE' : 'ORACLE MAINFRAME // ONLINE');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 24px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx, 226);
+  }
+
+  function buildOracleSuperBossModel(isDecorative = false) {
+    const root = new THREE.Group();
+    const chassisMat = new THREE.MeshStandardMaterial({ color: 0x160b24, roughness: 0.35, metalness: 0.78 });
+    const trimMat    = new THREE.MeshStandardMaterial({ color: 0x2d1444, roughness: 0.42, metalness: 0.65 });
+    const darkMetal  = new THREE.MeshStandardMaterial({ color: 0x10131e, roughness: 0.5, metalness: 0.8 });
+    const glowRedMat = new THREE.MeshBasicMaterial({ color: 0xff1744 });
+    const glowMagMat = new THREE.MeshBasicMaterial({ color: 0xe040fb });
+    const glowCyanMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+
+    // 1. Массивный постамент и корпус суперкомпьютера (8.6 x 12.2 x 5.0)
+    const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.4, 6.0), darkMetal);
+    basePlinth.position.y = 0.7;
+    const mainBody = new THREE.Mesh(new THREE.BoxGeometry(8.2, 10.6, 4.8), chassisMat);
+    mainBody.position.y = 6.7;
+    const topCrown = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.4, 4.2), trimMat);
+    topCrown.position.y = 12.6;
+    root.add(basePlinth, mainBody, topCrown);
+
+    // Боковые серверные крылья с охлаждением и диодами
+    [-4.9, 4.9].forEach(sx => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.6, 8.8, 4.0), trimMat);
+      wing.position.set(sx, 5.8, -0.2);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 7.6, 0.24), glowMagMat);
+      strip.position.set(sx + (sx > 0 ? 0.75 : -0.75), 5.8, 1.85);
+      const bay = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 0.3), glowCyanMat);
+      bay.position.set(sx, 2.4, 1.9);
+      root.add(wing, strip, bay);
+    });
+
+    // Неоновые рёбра на корпусе
+    [2.4, 5.4, 10.8].forEach((ry, idx) => {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.22, 5.0), idx % 2 === 0 ? glowMagMat : glowRedMat);
+      rib.position.y = ry;
+      root.add(rib);
+    });
+
+    // 2. Огромный живой монитор-лицо ИИ (слабое место для крита!)
+    const screenCanvas = document.createElement('canvas');
+    screenCanvas.width = 512; screenCanvas.height = 256;
+    const screenCtx = screenCanvas.getContext('2d');
+    drawOracleScreenFace(screenCtx, 'idle', 1.0, 0);
+    const screenTex = new THREE.CanvasTexture(screenCanvas);
+    const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.6, 0.4), darkMetal);
+    screenFrame.position.set(0, 8.1, 2.45);
+    const screenPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.3, 3.15),
+      new THREE.MeshBasicMaterial({ map: screenTex })
+    );
+    screenPlane.position.set(0, 8.1, 2.68);
+    root.add(screenFrame, screenPlane);
+
+    // 3. Гигантская лазерная пушка под монитором (y = 4.4, z = 2.6)
+    const emitterGroup = new THREE.Group();
+    emitterGroup.position.set(0, 4.4, 2.55);
+    const emBase = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.55, 1.1, 14), darkMetal);
+    emBase.rotation.x = Math.PI / 2;
+    const emRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.14, 8, 20), glowRedMat);
+    emRing1.position.z = 0.55;
+    const emRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.11, 8, 18), glowMagMat);
+    emRing2.position.z = 0.82;
+    const emCore = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 12), glowRedMat);
+    emCore.position.z = 0.65;
+    emitterGroup.add(emBase, emRing1, emRing2, emCore);
+    root.add(emitterGroup);
+
+    // 4. 3 квантовых гирокольца над головой суперкомпьютера
+    const gyroRings = [];
+    for (let g = 0; g < 3; g++) {
+      const gr = new THREE.Mesh(
+        new THREE.TorusGeometry(4.2 + g * 1.15, 0.18, 8, 32),
+        g % 2 === 0 ? glowMagMat : glowRedMat
+      );
+      gr.position.set(0, 14.2, 0);
+      root.add(gr);
+      gyroRings.push(gr);
+    }
+
+    // 5. Две огромные механические руки-манипуляторы по бокам
+    function makeOracleArm(side) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(side * 6.3, 7.6, 1.0);
+      const pauldron = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 2.3), trimMat);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(1.15, 3.8, 1.15), darkMetal);
+      upper.position.set(side * 0.6, -2.0, 0.6);
+      upper.rotation.z = side * 0.22;
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 10), glowMagMat);
+      elbow.position.set(side * 1.1, -3.9, 1.3);
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(1.35, 3.6, 1.35), chassisMat);
+      forearm.position.set(side * 1.1, -5.6, 2.4);
+      forearm.rotation.x = -0.55;
+      const fist = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 2.3), darkMetal);
+      fist.position.set(side * 1.1, -6.8, 3.6);
+      const knuckle = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.45, 0.55), glowRedMat);
+      knuckle.position.set(side * 1.1, -7.2, 4.65);
+      shoulder.add(pauldron, upper, elbow, forearm, fist, knuckle);
+      return shoulder;
+    }
+
+    const armL = makeOracleArm(-1);
+    const armR = makeOracleArm( 1);
+    root.add(armL, armR);
+
+    // Если это декоративная версия (миссии 5.1 и 5.2), накрываем защитным фиолетовым куполом!
+    let domeShield = null;
+    if (isDecorative) {
+      domeShield = new THREE.Mesh(
+        new THREE.SphereGeometry(11.2, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshBasicMaterial({ color: 0xe040fb, wireframe: true, transparent: true, opacity: 0.34 })
+      );
+      domeShield.position.y = 0;
+      root.add(domeShield);
+    }
+
+    const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 0.35), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
+    hpBg.position.set(0, 15.6, 0);
+    const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(4.85, 0.25), new THREE.MeshBasicMaterial({ color: 0xff1744, side: THREE.DoubleSide }));
+    hpFill.position.set(0, 15.6, 0.02);
+    hpBg.visible = false; hpFill.visible = false;
+    root.add(hpBg, hpFill);
+
+    return {
+      root, armorMat: chassisMat, legL: null, legR: null, armL, armR, headGroup: null,
+      hpBg, hpFill, shieldMesh: domeShield, laserMuzzle: emCore, rotors: null,
+      glowColor: 0xff1744,
+      oracleData: {
+        screenCanvas, screenCtx, screenTex,
+        emCore, emRing1, emRing2, gyroRings,
+        glowRedMat, glowMagMat
+      }
+    };
+  }
+
+  function buildOracleSlamFistMesh() {
+    const g = new THREE.Group();
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x171024, roughness: 0.35, metalness: 0.82 });
+    const trimMat   = new THREE.MeshStandardMaterial({ color: 0x3b1850, roughness: 0.4, metalness: 0.7 });
+    const glowMat   = new THREE.MeshBasicMaterial({ color: 0xff6d00 });
+
+    // Гигантский механический кулак-молот (3.8м шириной)
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 3.2, 10), trimMat);
+    wrist.position.y = 3.2;
+    const fistBody = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.4, 3.6), darkMetal);
+    fistBody.position.y = 1.25;
+    const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 3.8), glowMat);
+    bottomPlate.position.y = 0.18;
+    const sideGlow1 = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.3, 0.45), glowMat);
+    sideGlow1.position.set(0, 1.4, 1.65);
+    const sideGlow2 = sideGlow1.clone(); sideGlow2.position.z = -1.65;
+    // Когти-фиксаторы по углам кулака
+    [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([kx, kz]) => {
+      const claw = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.2, 0.55), trimMat);
+      claw.position.set(kx, 0.55, kz);
+      g.add(claw);
+    });
+    g.add(wrist, fistBody, bottomPlate, sideGlow1, sideGlow2);
+    return g;
+  }
+
+  function spawnOracleShockwave(x, y, z, maxR = 8.5, colorHex = 0xff6d00) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 36), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y + 0.16, z);
+    scene.add(mesh);
+    oracleHazards.shockwaves.push({ mesh, mat, radius: 1.0, maxRadius: maxR, life: 0.52, maxLife: 0.52 });
+  }
+
+  function startOracleHandSlam(en, armSide) {
+    const isP2 = en.oracle.phase2;
+    const radius = 6.2;
+    // Целимся рядом с игроком на открытой части карты
+    let tx = clamp(playerPos.x + (Math.random() - 0.5) * 4.0, -32, 32);
+    let tz = clamp(playerPos.z + (Math.random() - 0.5) * 4.0, -24, 38);
+    const safe = findSafeWorldSpot(tx, 0, tz, 1.6);
+    tx = safe.x; tz = safe.z;
+    const ty = getWalkableY(tx, 5.0, tz);
+
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff6d00, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(radius - 0.35, radius, 40), ringMat);
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.set(tx, ty + 0.12, tz);
+    scene.add(ringMesh);
+
+    const fillMat = new THREE.MeshBasicMaterial({ color: 0xff1744, side: THREE.DoubleSide, transparent: true, opacity: 0.28 });
+    const fillMesh = new THREE.Mesh(new THREE.CircleGeometry(1.0, 36), fillMat);
+    fillMesh.rotation.x = -Math.PI / 2;
+    fillMesh.position.set(tx, ty + 0.10, tz);
+    fillMesh.scale.set(0.1, 0.1, 1);
+    scene.add(fillMesh);
+
+    const fistGroup = buildOracleSlamFistMesh();
+    fistGroup.position.set(tx, ty + 15.0, tz);
+    scene.add(fistGroup);
+
+    // Энерго-манипулятор, соединяющий плечо Оракула с бьющим кулаком
+    const boomMat = new THREE.MeshBasicMaterial({ color: 0xe040fb, transparent: true, opacity: 0.65 });
+    const boomMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.0, 8), boomMat);
+    scene.add(boomMesh);
+
+    oracleHazards.slams.push({
+      x: tx, y: ty, z: tz, radius, armSide,
+      phase: 'telegraph',
+      timer: 0,
+      teleDur: isP2 ? 1.35 : 1.7,
+      fistGroup, boomMesh, ringMesh, fillMesh,
+      hitDone: false
+    });
+    playTone(260, 0.16, 'sawtooth', 0.09);
+  }
+
+  function updateOracleSuperBoss(en, dt) {
+    const oc = en.oracle;
+    const od = en.oracleData;
+    const hpRatio = clamp(en.hp / en.maxHp, 0, 1);
+    const bossPos = en.mesh.position;
+
+    // Проверка перехода во 2-ю фазу (< 50% HP)
+    if (!oc.phase2 && hpRatio <= 0.5) {
+      oc.phase2 = true;
+      oc.spawnCooldown = 0.4; // немедленный вызов подкрепления
+      if (od && od.glowMagMat) od.glowMagMat.color.setHex(0xff6d00);
+      showStoryRadio('🖥️ СУПЕР-БОСС ИИ «ОРАКУЛ»', '#FF1744', 'КРИТИЧЕСКИЕ ПОВРЕЖДЕНИЯ! АКТИВИРУЮ ФАЗУ ЯРОСТИ — ДВОЙНЫЕ УДАРЫ РУК И УСКОРЕННЫЙ МЕГА-ЛАЗЕР!');
+      spawnExplosion(new THREE.Vector3(bossPos.x, bossPos.y + 8, bossPos.z + 2), 0xff1744, 28);
+      camShake = Math.min(0.045, camShake + 0.025);
+      playTone(130, 0.35, 'sawtooth', 0.12);
+    }
+
+    // Вращение квантовых колец и пушки
+    if (od && od.gyroRings) {
+      const spdMult = oc.phase2 ? 2.0 : 1.0;
+      od.gyroRings[0].rotation.x += 0.9 * spdMult * dt; od.gyroRings[0].rotation.y += 1.2 * spdMult * dt;
+      od.gyroRings[1].rotation.y -= 1.5 * spdMult * dt; od.gyroRings[1].rotation.z += 0.8 * spdMult * dt;
+      od.gyroRings[2].rotation.x -= 0.7 * spdMult * dt; od.gyroRings[2].rotation.z -= 1.1 * spdMult * dt;
+      if (od.emRing1) od.emRing1.rotation.z += (oc.mode === 'laser_charge' || oc.mode === 'laser_fire' ? 7.5 : 1.6) * dt;
+      if (od.emRing2) od.emRing2.rotation.z -= (oc.mode === 'laser_charge' || oc.mode === 'laser_fire' ? 9.5 : 2.1) * dt;
+    }
+
+    // Вспышка при попадании + анимация экрана лица ИИ
+    if (en.hitFlash > 0) {
+      en.hitFlash -= dt;
+      en.armorMat.emissive.setHex(0x661122);
+    } else {
+      en.armorMat.emissive.setHex(oc.phase2 ? 0x220408 : 0x000000);
+    }
+
+    oc.screenTimer -= dt;
+    if (oc.screenTimer <= 0 && od && od.screenCtx) {
+      oc.screenTimer = 0.09;
+      const faceMode = (oc.mode === 'laser_charge' || oc.mode === 'laser_fire') ? 'laser'
+                     : (oc.mode === 'slam' || oracleHazards.slams.length > 0) ? 'slam'
+                     : (oc.spawnFlashTimer > 0) ? 'spawn' : 'idle';
+      drawOracleScreenFace(od.screenCtx, faceMode, hpRatio, clockTime);
+      od.screenTex.needsUpdate = true;
+    }
+    if (oc.spawnFlashTimer > 0) oc.spawnFlashTimer -= dt;
+
+    // 1. Независимый цикл СПАВНА ВРАГОВ-ПОДКРЕПЛЕНИЙ
+    oc.spawnCooldown -= dt;
+    if (oc.spawnCooldown <= 0 && state === 'PLAY' && !inBaseMode) {
+      const activeMinions = enemies.filter(x => x.role !== 'boss_oracle').length;
+      if (activeMinions < 6) {
+        oc.spawnCooldown = oc.phase2 ? 12.0 : 15.5;
+        oc.spawnFlashTimer = 2.0;
+        const pool = oc.phase2 ? ['laser', 'ninja', 'drone', 'heavy'] : ['drone', 'ninja', 'shooter'];
+        const count = oc.phase2 ? 3 : 2;
+        const spawnSpots = [
+          { x: -18, y: 0, z: -26 },
+          { x:  18, y: 0, z: -26 },
+          { x: -22, y: 0, z: -6 },
+          { x:  22, y: 0, z: -6 }
+        ];
+        for (let k = 0; k < count; k++) {
+          const r = pool[Math.floor(Math.random() * pool.length)];
+          const sp = spawnSpots[(k + Math.floor(Math.random() * 4)) % spawnSpots.length];
+          const sy = r === 'drone' ? 4.2 : 0;
+          const safe = r === 'drone' ? { x: sp.x, y: sy, z: sp.z } : findSafeWorldSpot(sp.x, 0, sp.z, 1.0);
+          spawnEnemy(r, 1, new THREE.Vector3(safe.x, sy, safe.z), true);
+          spawnExplosion(new THREE.Vector3(safe.x, sy + 1.2, safe.z), 0x00e5ff, 12);
+          spawnOracleShockwave(safe.x, 0, safe.z, 3.2, 0x00e5ff);
+        }
+        playTone(620, 0.14, 'triangle', 0.09);
+        setTimeout(() => playTone(880, 0.18, 'triangle', 0.09), 90);
+      } else {
+        oc.spawnCooldown = 3.5;
+      }
+    }
+
+    // 2. Главный цикл атак Оракула: ОГРОМНЫЙ ЛАЗЕР <-> УДАР РУКАМИ ПО КАРТЕ
+    const emitterPos = new THREE.Vector3(bossPos.x, bossPos.y + 4.4, bossPos.z + 3.2);
+    const beamLen = 96.0;
+
+    if (oc.mode === 'idle') {
+      // Покачивание рук в ожидании
+      if (en.armL) {
+        en.armL.rotation.x = Math.sin(clockTime * 1.8) * 0.15;
+        en.armL.rotation.z = Math.sin(clockTime * 1.3) * 0.08;
+      }
+      if (en.armR) {
+        en.armR.rotation.x = Math.cos(clockTime * 1.8) * 0.15;
+        en.armR.rotation.z = -Math.sin(clockTime * 1.3) * 0.08;
+      }
+
+      oc.attackTimer -= dt;
+      if (oc.attackTimer <= 0 && state === 'PLAY' && !inBaseMode) {
+        oc.cycleCount += 1;
+        // Чередуем Огромный Лазер и Удар Руками, чтобы игрок видел обе механики постоянно
+        if (oc.cycleCount % 2 === 1) {
+          oc.mode = 'laser_charge';
+          oc.modeTimer = oc.phase2 ? 1.85 : 2.25;
+          oc.lockTimeLeft = 0.85;
+          oc.laserAngle = Math.atan2(playerPos.x - emitterPos.x, playerPos.z - emitterPos.z);
+
+          // Красная полоса зоны поражения на полу (ширина 5.8м, длина 96м)
+          const warnGeo = new THREE.PlaneGeometry(5.8, beamLen);
+          const warnMat = new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false });
+          const warnMesh = new THREE.Mesh(warnGeo, warnMat);
+          warnMesh.rotation.x = -Math.PI / 2;
+          scene.add(warnMesh);
+          oracleHazards.laserWarnMesh = warnMesh;
+
+          // Тонкий наводящий луч из пушки
+          const aimGeo = new THREE.BufferGeometry().setFromPoints([emitterPos, emitterPos.clone().add(new THREE.Vector3(0, 0, beamLen))]);
+          const aimLine = new THREE.Line(aimGeo, new THREE.LineBasicMaterial({ color: 0xffd740, transparent: true, opacity: 0.95 }));
+          scene.add(aimLine);
+          oracleHazards.laserAimLine = aimLine;
+
+          playTone(320, 0.25, 'sawtooth', 0.1);
+          setTimeout(() => playTone(520, 0.25, 'sawtooth', 0.09), 220);
+        } else {
+          oc.mode = 'slam';
+          oc.slamsLeft = oc.phase2 ? 2 : 1;
+          oc.nextSlamDelay = 0;
+          oc.slamSide = (oc.cycleCount % 4 === 0) ? -1 : 1;
+        }
+      }
+    } else if (oc.mode === 'laser_charge') {
+      oc.modeTimer -= dt;
+      // Первую половину зарядки луч плавно следит за игроком, а последние 0.85с ФИКСИРУЕТСЯ, чтобы игрок точно успел убежать!
+      if (oc.modeTimer > oc.lockTimeLeft) {
+        const wantAng = Math.atan2(playerPos.x - emitterPos.x, playerPos.z - emitterPos.z);
+        let diff = wantAng - oc.laserAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        oc.laserAngle += clamp(diff, -1.05 * dt, 1.05 * dt);
+      }
+      const sinA = Math.sin(oc.laserAngle), cosA = Math.cos(oc.laserAngle);
+      const midX = emitterPos.x + sinA * (beamLen * 0.5);
+      const midZ = emitterPos.z + cosA * (beamLen * 0.5);
+      if (oracleHazards.laserWarnMesh) {
+        oracleHazards.laserWarnMesh.position.set(midX, 0.14, midZ);
+        oracleHazards.laserWarnMesh.rotation.set(-Math.PI / 2, 0, oc.laserAngle, 'YXZ');
+        const locked = oc.modeTimer <= oc.lockTimeLeft;
+        oracleHazards.laserWarnMesh.material.color.setHex(locked ? ((Math.floor(clockTime * 16) % 2 === 0) ? 0xffd740 : 0xff1744) : 0xff1744);
+        oracleHazards.laserWarnMesh.material.opacity = locked ? 0.58 : 0.34;
+      }
+      if (oracleHazards.laserAimLine) {
+        const endPt = new THREE.Vector3(emitterPos.x + sinA * beamLen, 1.2, emitterPos.z + cosA * beamLen);
+        oracleHazards.laserAimLine.geometry.setFromPoints([emitterPos, endPt]);
+      }
+
+      if (oc.modeTimer <= 0) {
+        // ЗАЛП ОГРОМНОГО ЛАЗЕРА!
+        oc.mode = 'laser_fire';
+        oc.modeTimer = 1.45;
+        oc.laserTickTimer = 0;
+        if (oracleHazards.laserAimLine) { scene.remove(oracleHazards.laserAimLine); oracleHazards.laserAimLine = null; }
+
+        const endPt = new THREE.Vector3(emitterPos.x + sinA * beamLen, 1.6, emitterPos.z + cosA * beamLen);
+        const dir = new THREE.Vector3().subVectors(endPt, emitterPos);
+        const len = dir.length();
+        const grp = new THREE.Group();
+        const outerCyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.95, 1.95, len, 14, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.68, side: THREE.DoubleSide })
+        );
+        const midCyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.15, 1.15, len, 12),
+          new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.85 })
+        );
+        const coreCyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.55, len, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        grp.add(outerCyl, midCyl, coreCyl);
+        grp.position.copy(emitterPos).add(endPt).multiplyScalar(0.5);
+        grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        scene.add(grp);
+        oracleHazards.laserBeamGroup = grp;
+
+        camShake = Math.min(0.045, camShake + 0.032);
+        playTone(110, 0.55, 'sawtooth', 0.14);
+        setTimeout(() => playTone(220, 0.45, 'sawtooth', 0.11), 80);
+        vibrate([80, 30, 80]);
+      }
+    } else if (oc.mode === 'laser_fire') {
+      oc.modeTimer -= dt;
+      oc.laserTickTimer -= dt;
+      const sinA = Math.sin(oc.laserAngle), cosA = Math.cos(oc.laserAngle);
+      const endX = emitterPos.x + sinA * beamLen;
+      const endZ = emitterPos.z + cosA * beamLen;
+
+      if (oracleHazards.laserBeamGroup) {
+        const pulse = 0.88 + Math.sin(clockTime * 42) * 0.16;
+        oracleHazards.laserBeamGroup.scale.set(pulse, 1, pulse);
+      }
+      camShake = Math.max(camShake, 0.016);
+
+      // Искры вдоль луча
+      if (Math.random() < 0.45) {
+        const dRand = 8 + Math.random() * 68;
+        spawnExplosion(new THREE.Vector3(emitterPos.x + sinA * dRand, 1.2, emitterPos.z + cosA * dRand), 0xff5252, 3);
+      }
+
+      // Проверка попадания игрока в широкую красную зону поражения мега-лазера
+      if (oc.laserTickTimer <= 0 && state === 'PLAY' && !inBaseMode) {
+        const dSeg = pointToSegmentDist3D(playerPos.x, 1.5, playerPos.z, emitterPos.x, 1.5, emitterPos.z, endX, 1.5, endZ);
+        if (dSeg < 3.15 && playerPos.y < 6.5) {
+          oc.laserTickTimer = 0.24;
+          const dmg = applyIncomingDamage(20);
+          if (dmg > 0) {
+            hp -= dmg;
+            damageFlashTimer = 0.38;
+            camShake = Math.min(0.04, camShake + 0.018);
+            playTone(150, 0.12, 'sawtooth', 0.09);
+            vibrate(45);
+            updatePlayHUD();
+            if (hp <= 0) { diedByPoison = false; diedByBomb = false; diedByFall = false; gameOver(); return; }
+          }
+        }
+      }
+
+      if (oc.modeTimer <= 0) {
+        if (oracleHazards.laserBeamGroup) { scene.remove(oracleHazards.laserBeamGroup); oracleHazards.laserBeamGroup = null; }
+        if (oracleHazards.laserWarnMesh) { scene.remove(oracleHazards.laserWarnMesh); oracleHazards.laserWarnMesh = null; }
+        oc.mode = 'idle';
+        oc.attackTimer = oc.phase2 ? 2.1 : 2.9;
+      }
+    } else if (oc.mode === 'slam') {
+      oc.nextSlamDelay -= dt;
+      if (oc.slamsLeft > 0 && oc.nextSlamDelay <= 0) {
+        startOracleHandSlam(en, oc.slamSide);
+        oc.slamSide = -oc.slamSide;
+        oc.slamsLeft -= 1;
+        oc.nextSlamDelay = 0.85;
+      }
+      if (oc.slamsLeft <= 0 && oracleHazards.slams.length === 0) {
+        oc.mode = 'idle';
+        oc.attackTimer = oc.phase2 ? 2.0 : 2.8;
+      }
+    }
+
+    // 3. Обновление активных ударов гигантскими руками по карте
+    let leftArmBusy = false, rightArmBusy = false;
+    for (let sIdx = oracleHazards.slams.length - 1; sIdx >= 0; sIdx--) {
+      const sl = oracleHazards.slams[sIdx];
+      sl.timer += dt;
+      const shoulderPos = new THREE.Vector3(bossPos.x + sl.armSide * 6.3, bossPos.y + 7.6, bossPos.z + 1.0);
+      if (sl.armSide < 0) leftArmBusy = true; else rightArmBusy = true;
+
+      if (sl.phase === 'telegraph') {
+        const prog = clamp(sl.timer / sl.teleDur, 0, 1);
+        sl.fillMesh.scale.set(Math.max(0.15, sl.radius * prog), Math.max(0.15, sl.radius * prog), 1);
+        sl.ringMesh.material.opacity = 0.55 + Math.sin(clockTime * 18) * 0.35;
+        // Кулак зависает высоко над зоной и вибрирует перед ударом
+        const jitterX = Math.sin(clockTime * 35) * 0.22 * prog;
+        sl.fistGroup.position.set(sl.x + jitterX, sl.y + 13.5 - prog * 2.5, sl.z);
+
+        const armRef = sl.armSide < 0 ? en.armL : en.armR;
+        if (armRef) armRef.rotation.x = THREE.MathUtils.lerp(armRef.rotation.x, -2.2, Math.min(1, dt * 6));
+
+        if (sl.timer >= sl.teleDur) {
+          sl.phase = 'plunge';
+          sl.timer = 0;
+        }
+      } else if (sl.phase === 'plunge') {
+        const p = clamp(sl.timer / 0.16, 0, 1);
+        sl.fistGroup.position.set(sl.x, THREE.MathUtils.lerp(sl.y + 11.0, sl.y, p * p), sl.z);
+        const armRef = sl.armSide < 0 ? en.armL : en.armR;
+        if (armRef) armRef.rotation.x = THREE.MathUtils.lerp(-2.2, 0.5, p);
+
+        if (p >= 1) {
+          sl.phase = 'grounded';
+          sl.timer = 0;
+          if (!sl.hitDone) {
+            sl.hitDone = true;
+            spawnOracleShockwave(sl.x, sl.y, sl.z, sl.radius + 3.2, 0xff6d00);
+            spawnExplosion(new THREE.Vector3(sl.x, sl.y + 1.0, sl.z), 0xff6d00, 22);
+            spawnExplosion(new THREE.Vector3(sl.x, sl.y + 0.6, sl.z), 0xff1744, 14);
+            camShake = Math.min(0.05, camShake + 0.036);
+            playTone(75, 0.36, 'sawtooth', 0.15);
+            vibrate([90, 30, 90]);
+
+            if (state === 'PLAY' && !inBaseMode) {
+              const distXZ = Math.hypot(playerPos.x - sl.x, playerPos.z - sl.z);
+              if (distXZ <= sl.radius && Math.abs(playerPos.y - sl.y) < 3.4) {
+                const dmg = applyIncomingDamage(42);
+                if (dmg > 0) {
+                  hp -= dmg;
+                  playerVelY = 6.4;
+                  isGrounded = false;
+                  damageFlashTimer = 0.55;
+                  updatePlayHUD();
+                  if (hp <= 0) { diedByPoison = false; diedByBomb = false; diedByFall = false; gameOver(); return; }
+                }
+              }
+            }
+          }
+          if (sl.ringMesh) { scene.remove(sl.ringMesh); sl.ringMesh = null; }
+          if (sl.fillMesh) { scene.remove(sl.fillMesh); sl.fillMesh = null; }
+        }
+      } else if (sl.phase === 'grounded') {
+        if (sl.timer >= 0.72) {
+          sl.phase = 'retract';
+          sl.timer = 0;
+        }
+      } else if (sl.phase === 'retract') {
+        const p = clamp(sl.timer / 0.48, 0, 1);
+        sl.fistGroup.position.set(
+          THREE.MathUtils.lerp(sl.x, shoulderPos.x, p),
+          THREE.MathUtils.lerp(sl.y, shoulderPos.y + 4, p),
+          THREE.MathUtils.lerp(sl.z, shoulderPos.z, p)
+        );
+        sl.fistGroup.scale.setScalar(Math.max(0.05, 1 - p * 0.75));
+        if (p >= 1) {
+          scene.remove(sl.fistGroup);
+          scene.remove(sl.boomMesh);
+          oracleHazards.slams.splice(sIdx, 1);
+          continue;
+        }
+      }
+
+      // Энергетический манипулятор от плеча Оракула до кулака
+      if (sl.boomMesh && sl.fistGroup) {
+        const topFist = sl.fistGroup.position.clone().add(new THREE.Vector3(0, 3.2, 0));
+        const bDir = new THREE.Vector3().subVectors(topFist, shoulderPos);
+        const bLen = Math.max(0.5, bDir.length());
+        sl.boomMesh.position.copy(shoulderPos).add(topFist).multiplyScalar(0.5);
+        sl.boomMesh.scale.set(1, bLen, 1);
+        sl.boomMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDir.normalize());
+      }
+    }
+
+    if (!leftArmBusy && en.armL && oc.mode !== 'idle') {
+      en.armL.rotation.x = THREE.MathUtils.lerp(en.armL.rotation.x, 0, Math.min(1, dt * 4));
+    }
+    if (!rightArmBusy && en.armR && oc.mode !== 'idle') {
+      en.armR.rotation.x = THREE.MathUtils.lerp(en.armR.rotation.x, 0, Math.min(1, dt * 4));
+    }
+
+    // 4. Обновление ударных волн
+    for (let wIdx = oracleHazards.shockwaves.length - 1; wIdx >= 0; wIdx--) {
+      const sw = oracleHazards.shockwaves[wIdx];
+      sw.life -= dt;
+      const p = 1 - clamp(sw.life / sw.maxLife, 0, 1);
+      const r = THREE.MathUtils.lerp(1.0, sw.maxRadius, p);
+      sw.mesh.scale.set(r, r, 1);
+      sw.mat.opacity = (1 - p) * 0.9;
+      if (sw.life <= 0) {
+        scene.remove(sw.mesh);
+        oracleHazards.shockwaves.splice(wIdx, 1);
+      }
+    }
+  }
+
+  function updateOracleBossHud() {
+    const hud = document.getElementById('oracle-boss-hud');
+    if (!hud) return;
+    const boss = (state === 'PLAY') ? enemies.find(e => e.role === 'boss_oracle') : null;
+    if (!boss) {
+      hud.classList.remove('show');
+      return;
+    }
+    hud.classList.add('show');
+    const hpCur = Math.max(0, Math.ceil(boss.hp));
+    const hpMax = Math.max(1, boss.maxHp);
+    const pct = clamp((hpCur / hpMax) * 100, 0, 100);
+    document.getElementById('oracle-hp-val').textContent = `${hpCur} / ${hpMax}`;
+    document.getElementById('oracle-hp-fill').style.width = `${pct}%`;
+
+    const phaseEl = document.getElementById('oracle-phase-tag');
+    if (phaseEl) {
+      phaseEl.textContent = boss.oracle.phase2 ? '🔥 ФАЗА 2: ЯРОСТЬ' : 'ФАЗА 1';
+      phaseEl.style.color = boss.oracle.phase2 ? '#FF9100' : '#EA80FC';
+    }
+
+    const warnEl = document.getElementById('oracle-warn-line');
+    if (warnEl) {
+      if (boss.oracle.mode === 'laser_charge') {
+        warnEl.classList.add('danger');
+        warnEl.textContent = '⚠️ ЗАРЯДКА ОГРОМНОГО ЛАЗЕРА! УБЕГИ ИЗ КРАСНОЙ ПОЛОСЫ!';
+      } else if (boss.oracle.mode === 'laser_fire') {
+        warnEl.classList.add('danger');
+        warnEl.textContent = '🔥 МЕГА-ЛАЗЕР ОРАКУЛА! НЕ ВХОДИ В ЛУЧ!';
+      } else if (oracleHazards.slams.some(s => s.phase === 'telegraph' || s.phase === 'plunge')) {
+        warnEl.classList.add('danger');
+        warnEl.textContent = '✊ УДАР ГИГАНТСКОЙ РУКОЙ! ВЫБЕГИ ИЗ КРАСНОГО КРУГА!';
+      } else if (boss.oracle.spawnFlashTimer > 0) {
+        warnEl.classList.remove('danger');
+        warnEl.textContent = '🤖 ОРАКУЛ ВЫЗЫВАЕТ ПОДМОГУ!';
+      } else {
+        warnEl.classList.remove('danger');
+        warnEl.textContent = '🎯 Стреляй в центральный монитор-глаз «ОРАКУЛА» (крит ×1.5)!';
+      }
+    }
+  }
+
   function buildRobotModel(role) {
+    if (role === 'boss_oracle') {
+      return buildOracleSuperBossModel(false);
+    }
     if (role === 'drone' || role === 'boss_drone') {
       return buildDroneModel(role === 'boss_drone');
     }
@@ -3640,7 +4426,7 @@ function initGame() {
       }
     }
 
-    const isBoss = (role === 'boss' || role === 'boss_melee' || role === 'boss_drone');
+    const isBoss = (role === 'boss' || role === 'boss_melee' || role === 'boss_drone' || role === 'boss_oracle');
     const isFlying = (role === 'drone' || role === 'boss_drone');
     const model = buildRobotModel(role);
     const scale = role === 'boss' ? 1.55
@@ -3683,7 +4469,9 @@ function initGame() {
     }
 
     model.root.position.set(sx, sy, sz);
-    if (isFlying) {
+    if (role === 'boss_oracle') {
+      // Стационарный Супер-Босс ИИ закреплён прямо на алтаре Цитадели
+    } else if (isFlying) {
       const fRad = role === 'boss_drone' ? (1.45 * scale) : 0.62;
       const fHalfH = role === 'boss_drone' ? 0.65 : 0.34;
       resolveFlyingCollisions(model.root.position, fRad, fHalfH);
@@ -3695,6 +4483,7 @@ function initGame() {
     const hpScale = getEnemyHpScale(wave);
     const squadMult = squadSize >= 3 ? 0.72 : (squadSize === 2 ? 0.85 : 1.0);
     const maxHp = Math.round(
+      role === 'boss_oracle' ? 3800 :
       role === 'boss'       ? (410 * hpScale * squadMult) :
       role === 'boss_drone' ? (390 * hpScale * squadMult) :
       role === 'boss_melee' ? (350 * hpScale * squadMult) :
@@ -3726,7 +4515,24 @@ function initGame() {
       rotors: model.rotors || null,
       hpBg: model.hpBg, hpFill: model.hpFill, shieldMesh: model.shieldMesh, laserMuzzle: model.laserMuzzle, glowColor: model.glowColor,
       hp: maxHp, maxHp, velY: 0,
-      centerOffsetY: isFlying ? 0 : (1.32 * scale),
+      centerOffsetY: role === 'boss_oracle' ? 7.2 : (isFlying ? 0 : (1.32 * scale)),
+      oracleData: model.oracleData || null,
+      oracle: role === 'boss_oracle' ? {
+        phase2: false,
+        mode: 'idle',
+        attackTimer: 2.2,
+        modeTimer: 0,
+        lockTimeLeft: 0.85,
+        laserAngle: 0,
+        laserTickTimer: 0,
+        slamsLeft: 0,
+        nextSlamDelay: 0,
+        slamSide: -1,
+        spawnCooldown: 7.5,
+        spawnFlashTimer: 0,
+        screenTimer: 0,
+        cycleCount: 0
+      } : null,
       hoverPhase: Math.random() * Math.PI * 2,
       spawnDroneCooldown: role === 'boss_drone' ? 2.8 : 0,
       shieldMaxHp: role === 'boss_melee' ? Math.round(maxHp * 5) : 0,
@@ -3763,14 +4569,34 @@ function initGame() {
 
   function killEnemy(index, byPlayer = true) {
     const en = enemies[index];
+    if (!en) return;
     const center = new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + en.centerOffsetY, en.mesh.position.z);
     spawnExplosion(center, byPlayer ? en.glowColor : 0x39ff14, en.isBoss ? 24 : (en.role === 'drone' ? 8 : 13));
     const dropY = en.isFlying ? getWalkableY(en.mesh.position.x, en.mesh.position.y, en.mesh.position.z) : en.mesh.position.y;
     if (en.isBoss || (!en.isMinion && Math.random() < 0.26)) spawnPickup('medkit', en.mesh.position.x, dropY, en.mesh.position.z);
     else if (!en.isMinion && Math.random() < 0.42) spawnPickup('coin', en.mesh.position.x, dropY, en.mesh.position.z);
 
+    const wasOracleBoss = (en.role === 'boss_oracle');
+    if (wasOracleBoss) {
+      clearOracleBossEffects();
+      for (let b = 0; b < 5; b++) {
+        spawnExplosion(new THREE.Vector3(en.mesh.position.x + (Math.random()-0.5)*7, en.mesh.position.y + 2 + Math.random()*9, en.mesh.position.z + (Math.random()-0.5)*4), b % 2 === 0 ? 0xff1744 : 0xe040fb, 18);
+      }
+      camShake = 0.05;
+      playTone(95, 0.5, 'sawtooth', 0.14);
+    }
     if (en.laserWarnLine) { scene.remove(en.laserWarnLine); en.laserWarnLine = null; }
     scene.remove(en.mesh); enemies.splice(index, 1);
+    if (wasOracleBoss) {
+      // При уничтожении главного ИИ все призванные им машины отключаются и взрываются!
+      for (let m = enemies.length - 1; m >= 0; m--) {
+        const mn = enemies[m];
+        spawnExplosion(new THREE.Vector3(mn.mesh.position.x, mn.mesh.position.y + mn.centerOffsetY, mn.mesh.position.z), 0x00e5ff, 12);
+        if (mn.laserWarnLine) { scene.remove(mn.laserWarnLine); mn.laserWarnLine = null; }
+        scene.remove(mn.mesh);
+        enemies.splice(m, 1);
+      }
+    }
     runKills += 1;
     const reward = byPlayer ? en.coinReward : Math.round(en.coinReward * 0.5);
     addRunCoins(reward); saveData.totalKills += 1;
@@ -3844,6 +4670,7 @@ function initGame() {
   }
 
   function clearEnemyLaserEffects() {
+    clearOracleBossEffects();
     enemies.forEach(e => {
       if (e.laserWarnLine) { scene.remove(e.laserWarnLine); e.laserWarnLine = null; }
       e.laserChargeTimer = 0;
@@ -4106,6 +4933,35 @@ function initGame() {
       rCtx.strokeRect(cx + (tRx - 5.6) * scale, cy + (tRz - 5.6) * scale, 11.2 * scale, 11.2 * scale);
     }
 
+    // Опасные зоны Супер-Босса ИИ «ОРАКУЛ» на радаре (мега-лазер и удары рук!)
+    const oracleBoss = enemies.find(e => e.role === 'boss_oracle');
+    if (oracleBoss && oracleBoss.oracle) {
+      const oc = oracleBoss.oracle;
+      if (oc.mode === 'laser_charge' || oc.mode === 'laser_fire') {
+        const ex = oracleBoss.mesh.position.x, ez = oracleBoss.mesh.position.z + 3.2;
+        const ex2 = ex + Math.sin(oc.laserAngle) * 96, ez2 = ez + Math.cos(oc.laserAngle) * 96;
+        const d1x = ex - playerPos.x, d1z = ez - playerPos.z;
+        const d2x = ex2 - playerPos.x, d2z = ez2 - playerPos.z;
+        const r1x = cx + (d1x * cosY - d1z * sinY) * scale, r1y = cy + (d1x * sinY + d1z * cosY) * scale;
+        const r2x = cx + (d2x * cosY - d2z * sinY) * scale, r2y = cy + (d2x * sinY + d2z * cosY) * scale;
+        rCtx.save();
+        rCtx.strokeStyle = oc.mode === 'laser_fire' ? 'rgba(255, 23, 68, 0.92)' : 'rgba(255, 82, 82, 0.55)';
+        rCtx.lineWidth = 6.2 * scale;
+        rCtx.beginPath(); rCtx.moveTo(r1x, r1y); rCtx.lineTo(r2x, r2y); rCtx.stroke();
+        rCtx.restore();
+      }
+      for (const sl of oracleHazards.slams) {
+        if (sl.phase !== 'telegraph' && sl.phase !== 'plunge') continue;
+        const sDx = sl.x - playerPos.x, sDz = sl.z - playerPos.z;
+        const sRx = sDx * cosY - sDz * sinY, sRz = sDx * sinY + sDz * cosY;
+        rCtx.fillStyle = 'rgba(255, 109, 0, 0.38)';
+        rCtx.strokeStyle = '#FF9100';
+        rCtx.lineWidth = 1.6;
+        rCtx.beginPath(); rCtx.arc(cx + sRx * scale, cy + sRz * scale, sl.radius * scale, 0, Math.PI * 2);
+        rCtx.fill(); rCtx.stroke();
+      }
+    }
+
     // Зоны падения бомб на радаре
     for (const bm of fallingBombs) {
       const bmDx = bm.x - playerPos.x, bmDz = bm.z - playerPos.z;
@@ -4142,8 +4998,8 @@ function initGame() {
       let px = cx + rx * scale, py = cy + rz * scale;
       const distPx = Math.hypot(px - cx, py - cy);
       if (distPx > r - 6) { px = cx + ((px - cx) / distPx) * (r - 6); py = cy + ((py - cy) / distPx) * (r - 6); }
-      rCtx.fillStyle = en.role === 'boss' ? '#00E5FF' : (en.role === 'boss_drone' ? '#FF6D00' : (en.role === 'boss_melee' ? '#FF1744' : (en.role === 'drone' ? '#18FFFF' : (en.role === 'ninja' ? '#E040FB' : (en.role === 'sniper' ? '#76FF03' : (en.role === 'laser' ? '#FFEA00' : (en.role === 'shooter' ? '#FF9100' : '#FF5252')))))));
-      rCtx.beginPath(); rCtx.arc(px, py, en.isBoss ? 5.8 : (en.role === 'drone' ? 2.8 : 3.8), 0, Math.PI * 2); rCtx.fill();
+      rCtx.fillStyle = en.role === 'boss_oracle' ? '#FF1744' : en.role === 'boss' ? '#00E5FF' : (en.role === 'boss_drone' ? '#FF6D00' : (en.role === 'boss_melee' ? '#FF1744' : (en.role === 'drone' ? '#18FFFF' : (en.role === 'ninja' ? '#E040FB' : (en.role === 'sniper' ? '#76FF03' : (en.role === 'laser' ? '#FFEA00' : (en.role === 'shooter' ? '#FF9100' : '#FF5252')))))));
+      rCtx.beginPath(); rCtx.arc(px, py, en.role === 'boss_oracle' ? 7.5 : (en.isBoss ? 5.8 : (en.role === 'drone' ? 2.8 : 3.8)), 0, Math.PI * 2); rCtx.fill();
     }
 
     rCtx.fillStyle = '#00E676';
@@ -4741,6 +5597,33 @@ function initGame() {
       let bestHit = null; let bestDist = maxHitDist;
       for (let i = enemies.length - 1; i >= 0; i--) {
         const en = enemies[i];
+        if (en.role === 'boss_oracle') {
+          // 1. Критическое слабое место — центральный экран-глаз ИИ
+          const eyePos = new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + 8.1, en.mesh.position.z + 2.68);
+          const eyeRayDist = raycaster.ray.distanceToPoint(eyePos);
+          if (eyeRayDist < 2.35) {
+            const dE = camera.position.distanceTo(eyePos);
+            if (dE < bestDist) {
+              bestDist = dE;
+              bestHit = { enemy: en, index: i, point: eyePos, isHeadshot: true };
+              continue;
+            }
+          }
+          // 2. Основной монолитный корпус суперкомпьютера (AABB-пересечение с лучом)
+          const bossBox = new THREE.Box3(
+            new THREE.Vector3(en.mesh.position.x - 5.6, en.mesh.position.y, en.mesh.position.z - 3.2),
+            new THREE.Vector3(en.mesh.position.x + 5.6, en.mesh.position.y + 13.4, en.mesh.position.z + 3.2)
+          );
+          const boxHitPt = new THREE.Vector3();
+          if (raycaster.ray.intersectBox(bossBox, boxHitPt)) {
+            const dB = camera.position.distanceTo(boxHitPt);
+            if (dB < bestDist) {
+              bestDist = dB;
+              bestHit = { enemy: en, index: i, point: boxHitPt, isHeadshot: false };
+            }
+          }
+          continue;
+        }
         // Сначала проверяем попадание в голову (критический урон)
         if (!en.isFlying) {
           const headPos = new THREE.Vector3(en.mesh.position.x, en.mesh.position.y + 1.98 * en.scale, en.mesh.position.z);
@@ -4771,7 +5654,7 @@ function initGame() {
           spawnTracer(muzzleWorld, bestHit.point, w.color);
         }
         const en = bestHit.enemy;
-        const headMult = bestHit.isHeadshot ? (w.headshotMult || 1.2) : 1.0;
+        const headMult = bestHit.isHeadshot ? (en.role === 'boss_oracle' ? Math.max(1.5, w.headshotMult || 1.5) : (w.headshotMult || 1.2)) : 1.0;
         if (bestHit.isHeadshot) {
           landedCrit = true;
           spawnExplosion(bestHit.point, 0xffd740, w.headshotMult ? 10 : 5);
@@ -5421,6 +6304,7 @@ function initGame() {
       zoneHints.classList.remove('show');
       poisonVignette.classList.remove('active'); poisonWarn.classList.remove('show');
       bossStunBanner.classList.remove('show');
+      const obHud = document.getElementById('oracle-boss-hud'); if (obHud) obHud.classList.remove('show');
     }
     updatePcLockHint();
     if (name === 'MENU' || name === 'STORY' || name === 'OVER') {
@@ -6542,32 +7426,32 @@ function initGame() {
     {
       id: 1,
       title: 'Глава 1: Сектор-0 «Карантинная лаборатория»',
-      desc: 'Тёмный закрытый подземный комплекс с аварийным светом, криокамерой пробуждения и герметичными отсеками.',
-      mapName: 'Тёмная лаборатория Сектор-0'
+      desc: 'Тёмный подземный био-комплекс в режиме карантина: криокамера #07, колбы с образцами, шлюзы дезактивации и аварийные сирены.',
+      mapName: 'Карантинная лаборатория Сектор-0'
     },
     {
       id: 2,
       title: 'Глава 2: Полигон «Нео-Аркадия»',
-      desc: 'Киберпанк-крыша посреди ночного мегаполиса: небоскрёбы, патрульный дирижабль, голо-билборды, ангары и вертоплощадка.',
-      mapName: 'Ночной полигон Нео-Аркадия'
+      desc: 'Киберпанк-крыша посреди ночного мегаполиса: небоскрёбы, патрульный дирижабль, голо-билборды, тир-мишени, ангары и вертоплощадка.',
+      mapName: 'Боевой полигон Нео-Аркадия'
     },
     {
       id: 3,
       title: 'Глава 3: Блок «Реакторный цех»',
-      desc: 'Индустриальный энергоблок с вращающимся 3D-ядром реактора, плазменными каналами в полу и эстакадой.',
-      mapName: 'Реакторный цех'
+      desc: 'Раскалённый энергоблок: гигантский термоядерный реактор с трубами охлаждения, движущийся мостовой кран, турбины и плазма-каналы.',
+      mapName: 'Термоядерный реакторный цех'
     },
     {
       id: 4,
       title: 'Глава 4: Узел «Серверный архив»',
-      desc: 'Закрытый тёмно-изумрудный дата-центр с мигающими мейнфреймами. В 4.2 ждёт золотое хранилище с супер-сетом брони!',
-      mapName: 'Дата-центр «Архив»'
+      desc: 'Секретный дата-центр с рядами мигающих мейнфреймов, потоками данных и Золотым хранилищем супер-брони.',
+      mapName: 'Дата-центр «Серверный архив»'
     },
     {
       id: 5,
       title: 'Глава 5: Цитадель «Ядро Оракула»',
-      desc: 'Багрово-фиолетовый командный зал с квантовым обелиском, вращающимися гирокольцами и финальной битвой.',
-      mapName: 'Цитадель «Ядро Оракула»'
+      desc: 'Кибер-соборный тронный зал с багровыми колоннадами, защитными башнями и главным Супер-Боссом ИИ «ОРАКУЛ»!',
+      mapName: 'Тронный зал «Ядро Оракула»'
     }
   ];
 
@@ -7351,58 +8235,107 @@ function initGame() {
       ]
     },
     {
-      index: 15, chapter: 5, code: '5.3', title: 'Протокол: Затмение (Финал)',
+      index: 15, chapter: 5, code: '5.3', title: 'Протокол: Затмение (Супер-Босс ИИ)',
       type: 'clear',
-      objText: 'ФИНАЛ: Прорвите охрану Ядра и уничтожьте всех 3 Боссов Оракула!',
-      lootPreview: 'Финальная награда: +750 🏦 и завершение кампании',
+      objText: 'ФИНАЛ: Уничтожьте Супер-Босса ИИ «ОРАКУЛ»! Убегайте от мега-лазера и ударов рук!',
+      lootPreview: 'Босс: 🖥️ Супер-Компьютер ИИ «ОРАКУЛ» • Награда: +750 🏦',
       rewardBank: 750,
       spawnPos: { x: 0, y: 0, z: 46 },
       introCutscene: [
         {
-          dur: 3.8,
-          from: [-22, 12, 12], to: [22, 10, -14],
-          lookFrom: [0, 6.5, -36], lookTo: [0, 6.5, -36],
-          speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF1744',
-          text: 'КРИТИЧЕСКАЯ УГРОЗА ГЛАВНОМУ СЕРВЕРУ. ЗАПУСКАЮ ВСЕ БОЕВЫЕ ПРОТОКОЛЫ И ТРОЙНОЙ БОСС-КОНВОЙ!'
+          dur: 3.9,
+          from: [-16, 8.5, 4], to: [16, 10.5, -12],
+          lookFrom: [0, 7.2, -40], lookTo: [0, 7.2, -40],
+          speaker: '🖥️ СУПЕР-БОСС ИИ «ОРАКУЛ»', color: '#FF1744',
+          text: 'ЗАЩИТНЫЙ КУПОЛ ОТКЛЮЧЁН. ПЕРЕХОЖУ В БОЕВОЙ РЕЖИМ МЕЙНФРЕЙМА! АКТИВИРУЮ МЕГА-ЛАЗЕР И СЕЙСМО-МАНИПУЛЯТОРЫ!'
         },
         {
-          dur: 3.4,
-          from: [0, 5.5, 22], to: [0, 3.0, 36],
-          lookFrom: [0, 4.0, -20], lookTo: [0, 4.0, -24],
+          dur: 3.8,
+          from: [0, 6.2, 22], to: [0, 2.8, 38],
+          lookFrom: [0, 6.8, -40], lookTo: [0, 5.5, -36],
           speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF',
-          text: 'Это последний бой! Сначала сломай передовой заслон, затем в небе и на земле выйдет сам конвой Ядра. Удачи, боец!'
+          text: 'Это сам «ОРАКУЛ»! Выбегай из красной зоны огромного лазера, уклоняйся от ударов его гигантских рук и бей прямо в центральный монитор-глаз!'
         }
       ],
       radioStart: [
-        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Финальный штурм! Разбей авангард и уничтожь главных стражей Оракула!' }
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Стреляй в центральный экран-глаз «ОРАКУЛА» для крита! Убегай из красных зон лазера и ударов рук!' }
       ],
-      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E676', text: '«Оракул» отключён! Квантовые кольца погасли — комплекс освобождён. Поздравляю с победой в кампании!' },
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E676', text: 'СУПЕР-КОМПЬЮТЕР «ОРАКУЛ» УНИЧТОЖЕН! Квантовые кольца погасли — комплекс полностью освобождён!' },
       lootCrates: [],
       phases: [
         [
-          { role: 'laser', x: -22, y: 0, z: -8 },
-          { role: 'laser', x: 22, y: 0, z: -8 },
-          { role: 'heavy', x: -12, y: 0, z: -18 },
-          { role: 'heavy', x: 12, y: 0, z: -18 },
-          { role: 'ninja', x: -10, y: 0, z: 6 },
-          { role: 'ninja', x: 10, y: 0, z: 6 },
-          { role: 'drone', x: -16, y: 4.5, z: -16 },
-          { role: 'drone', x: 16, y: 4.5, z: -16 }
-        ],
-        [
-          { role: 'boss_drone', x: 0, y: 6.4, z: -18 },
-          { role: 'boss_melee', x: -14, y: 0, z: -26 },
-          { role: 'boss', x: 14, y: 0, z: -26 },
-          { role: 'laser', x: -24, y: 0, z: -8 },
-          { role: 'laser', x: 24, y: 0, z: -8 },
-          { role: 'ninja', x: -8, y: 0, z: -6 },
-          { role: 'ninja', x: 8, y: 0, z: -6 }
+          { role: 'boss_oracle', x: 0, y: 0.8, z: -41 },
+          { role: 'drone', x: -14, y: 4.5, z: -18 },
+          { role: 'drone', x: 14, y: 4.5, z: -18 }
         ]
       ]
     }
   ];
 
   // ===================== ПОСТРОЕНИЕ 5 СТИЛИЗОВАННЫХ 3D-КАРТ ДЛЯ ГЛАВ 1–5 =====================
+  function makeLoreSignTex(title, sub, bgHex, colA, colB) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 192;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 512, 192);
+    ctx.strokeStyle = colA; ctx.lineWidth = 8; ctx.strokeRect(8, 8, 496, 176);
+    ctx.fillStyle = colA; ctx.font = 'bold 46px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(title, 256, 88);
+    ctx.fillStyle = colB; ctx.font = 'bold 26px monospace';
+    ctx.fillText(sub, 256, 142);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeHazardStripeTex(colA = '#ffab00', colB = '#141418', repX = 6, repY = 1) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = colB; ctx.fillRect(0, 0, 128, 64);
+    ctx.fillStyle = colA;
+    for (let x = -64; x < 192; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 64); ctx.lineTo(x + 16, 64); ctx.lineTo(x + 48, 0); ctx.lineTo(x + 32, 0);
+      ctx.closePath(); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repX, repY);
+    return t;
+  }
+
+  function makeServerRackTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#081819'; ctx.fillRect(0, 0, 256, 256);
+    for (let y = 8; y < 248; y += 20) {
+      ctx.fillStyle = '#112a2d'; ctx.fillRect(8, y, 240, 14);
+      ctx.fillStyle = '#071112'; ctx.fillRect(14, y + 3, 140, 8);
+      for (let d = 0; d < 6; d++) {
+        const k = (y * 13 + d * 7) % 11;
+        ctx.fillStyle = k < 4 ? '#18ffff' : (k < 7 ? '#76ff03' : (k < 9 ? '#ffd740' : '#ff3d57'));
+        ctx.fillRect(166 + d * 13, y + 4, 7, 6);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 1);
+    return t;
+  }
+
+  function makeLabConsoleTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#061522'; ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 248, 120);
+    ctx.strokeStyle = '#00e676'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(16, 72); ctx.lineTo(68, 72); ctx.lineTo(84, 34); ctx.lineTo(100, 102); ctx.lineTo(118, 56); ctx.lineTo(136, 72); ctx.lineTo(240, 72);
+    ctx.stroke();
+    ctx.fillStyle = '#ff3d57'; ctx.font = 'bold 18px monospace';
+    ctx.fillText('BIO-QUARANTINE // ALERT', 18, 28);
+    return new THREE.CanvasTexture(c);
+  }
+
+  let storyOracleDecoGroup = null;
+
   function buildStoryChapterMap(chapterId) {
     if (activeMapId === chapterId && worldMeshes.length > 0) return;
     clearAllWorldGeometry();
@@ -7416,31 +8349,31 @@ function initGame() {
 
     const themes = {
       1: {
-        bg: 0x03070d, fog: 0x03070d, fogNear: 12, fogFar: 58,
-        hemiSky: 0x4fc3f7, hemiGnd: 0x07101a, hemiInt: 0.34, dirInt: 0.24,
+        bg: 0x03070d, fog: 0x03070d, fogNear: 12, fogFar: 60,
+        hemiSky: 0x4fc3f7, hemiGnd: 0x07101a, hemiInt: 0.36, dirInt: 0.26,
         floorBg: '#0b1420', floorLine: 'rgba(0,229,255,0.22)',
         wallCol: 0x162436, blockCol: 0x20344c, neonA: 0x00e5ff, neonB: 0xff3d57
       },
       2: {
-        bg: 0x070618, fog: 0x090720, fogNear: 28, fogFar: 142,
+        bg: 0x070618, fog: 0x090720, fogNear: 28, fogFar: 145,
         hemiSky: 0x7c8cff, hemiGnd: 0x130b24, hemiInt: 0.64, dirInt: 0.56,
         floorBg: '#0c1020', floorLine: 'rgba(0,229,255,0.18)',
         wallCol: 0x171b33, blockCol: 0x232a4a, neonA: 0x00e5ff, neonB: 0xff2a85
       },
       3: {
-        bg: 0x160904, fog: 0x160904, fogNear: 20, fogFar: 92,
-        hemiSky: 0xffab40, hemiGnd: 0x240f06, hemiInt: 0.56, dirInt: 0.45,
+        bg: 0x160904, fog: 0x180904, fogNear: 22, fogFar: 102,
+        hemiSky: 0xffab40, hemiGnd: 0x240f06, hemiInt: 0.58, dirInt: 0.48,
         floorBg: '#1d100a', floorLine: 'rgba(255,145,0,0.28)',
         wallCol: 0x2e1910, blockCol: 0x452417, neonA: 0xff9100, neonB: 0xff3d00
       },
       4: {
-        bg: 0x030d0d, fog: 0x030d0d, fogNear: 14, fogFar: 64,
-        hemiSky: 0x64ffda, hemiGnd: 0x061414, hemiInt: 0.36, dirInt: 0.26,
+        bg: 0x030d0d, fog: 0x030d0d, fogNear: 14, fogFar: 68,
+        hemiSky: 0x64ffda, hemiGnd: 0x061414, hemiInt: 0.38, dirInt: 0.28,
         floorBg: '#081717', floorLine: 'rgba(24,255,255,0.24)',
         wallCol: 0x0e2224, blockCol: 0x153336, neonA: 0x18ffff, neonB: 0x76ff03
       },
       5: {
-        bg: 0x110418, fog: 0x110418, fogNear: 24, fogFar: 105,
+        bg: 0x0f0416, fog: 0x110418, fogNear: 26, fogFar: 118,
         hemiSky: 0xea80fc, hemiGnd: 0x1a0724, hemiInt: 0.62, dirInt: 0.55,
         floorBg: '#180921', floorLine: 'rgba(224,64,251,0.28)',
         wallCol: 0x260f33, blockCol: 0x3b1850, neonA: 0xe040fb, neonB: 0xff1744
@@ -7473,15 +8406,30 @@ function initGame() {
     addDecoBox( 59.4, 8.3, 0, 0.22, 0.22, 119, chNeonA);
 
     if (chapterId === 1) {
-      // ===== ГЛАВА 1: ТЁМНАЯ ЗАКРЫТАЯ КАРАНТИННАЯ ЛАБОРАТОРИЯ (С ПОТОЛКОМ, КРИОКАМЕРОЙ И АВАРИЙНЫМ СВЕТОМ) =====
-      // Тёмный потолок всего подземного комплекса (y = 6.2) и потолочные стальные балки
-      const ceilMat = new THREE.MeshStandardMaterial({ color: 0x0b121c, roughness: 0.9, metalness: 0.4 });
+      // ===== ГЛАВА 1: СЕКТОР-0 «КАРАНТИННАЯ ЛАБОРАТОРИЯ» =====
+      // Закрытый тёмный подземный комплекс с потолком, вентканалами, криокамерой #07, био-колбами, лаб-консолями и гермоворотами
+      const ceilMat = new THREE.MeshStandardMaterial({ color: 0x091019, roughness: 0.9, metalness: 0.45 });
+      const pipeMat = new THREE.MeshStandardMaterial({ color: 0x26384d, roughness: 0.5, metalness: 0.65 });
+      const hazMat  = new THREE.MeshBasicMaterial({ map: makeHazardStripeTex('#ffab00', '#12141a', 6, 1) });
+      const labMonMat = new THREE.MeshBasicMaterial({ map: makeLabConsoleTex() });
+      const bioGreenMat = new THREE.MeshBasicMaterial({ color: 0x00e676, transparent: true, opacity: 0.34 });
+
       addDecoBox(0, 6.4, 0, 120, 0.4, 120, ceilMat);
       for (let bz = -44; bz <= 52; bz += 12) {
-        addDecoBox(0, 6.0, bz, 118, 0.35, 0.6, chWallMat);
+        addDecoBox(0, 6.0, bz, 118, 0.35, 0.65, chWallMat);
       }
+      // Потолочные вентиляционные трубы и вращающиеся аварийные мигалки
+      [-6.5, 6.5].forEach(px => {
+        addDecoBox(px, 5.75, 4, 0.85, 0.65, 108, pipeMat);
+      });
+      [48, 28, 2, -26].forEach((sz, idx) => {
+        const beacon = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.24, 0.32), idx % 2 === 0 ? chNeonB : chNeonA);
+        beacon.position.set(0, 5.72, sz);
+        scene.add(beacon); arenaDecoMeshes.push(beacon);
+        storyAnimProps.push({ kind: 'spinY', mesh: beacon, speed: 3.4 });
+      });
 
-      // Стартовая тёмная крио-комната (x ∈ [-10, 10], z ∈ [40, 56]) с выходом через шлюз по центру (x ∈ [-3.5, 3.5])
+      // Стартовая тёмная крио-комната #07 (x ∈ [-10, 10], z ∈ [40, 56])
       addSolidBox(-10.5, -9.8, 0, 6.2, 40, 56, chWallMat);
       addSolidBox(  9.8, 10.5, 0, 6.2, 40, 56, chWallMat);
       addSolidBox(-10.5, 10.5, 0, 6.2, 55.6, 56.4, chWallMat);
@@ -7490,55 +8438,99 @@ function initGame() {
       addSolidBox( -3.6,  3.6, 3.6, 6.2, 39.6, 40.4, chBlockMat);
       addDecoBox(0, 3.55, 39.55, 7.2, 0.14, 0.14, chNeonB);
       addDecoBox(0, 3.55, 40.45, 7.2, 0.14, 0.14, chNeonB);
+      // Жёлто-чёрная полоса карантинного шлюза на полу
+      addDecoBox(0, 0.04, 40.0, 7.2, 0.03, 1.3, hazMat);
+      // Разбитая открытая крио-капсула #07 позади игрока при пробуждении
+      const pod07Base = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, 0.55, 12), chBlockMat);
+      pod07Base.position.set(0, 0.28, 54.0); scene.add(pod07Base); arenaDecoMeshes.push(pod07Base);
+      const pod07Back = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.8, 12, 1, true, Math.PI * 0.75, Math.PI * 1.5), pipeMat);
+      pod07Back.position.set(0, 1.9, 54.0); scene.add(pod07Back); arenaDecoMeshes.push(pod07Back);
+      addDecoBox(0, 3.45, 54.0, 2.2, 0.18, 1.8, chNeonA);
 
-      // Крио-капсулы со стеклянным свечением вдоль стен стартовой комнаты и лабораторного зала
-      const glassMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.32 });
-      const cryoTubeSpots = [[-8.2, 51], [-8.2, 45], [8.2, 51], [8.2, 45], [-20, 26], [20, 26], [-20, 10], [20, 10]];
-      cryoTubeSpots.forEach(([cx, cz]) => {
+      // Табличка над выходом из крио-отсека (со стороны комнаты и снаружи)
+      const cryoSignIn = new THREE.Mesh(
+        new THREE.PlaneGeometry(6.6, 2.1),
+        new THREE.MeshBasicMaterial({ map: makeLoreSignTex('CRYO-BAY #07', 'EMERGENCY THAW // LOCKDOWN', '#07111c', '#00e5ff', '#ff3d57') })
+      );
+      cryoSignIn.rotation.y = Math.PI; cryoSignIn.position.set(0, 4.9, 40.48); scene.add(cryoSignIn); arenaDecoMeshes.push(cryoSignIn);
+      const cryoSignOut = new THREE.Mesh(
+        new THREE.PlaneGeometry(6.6, 2.1),
+        new THREE.MeshBasicMaterial({ map: makeLoreSignTex('SECTOR-0', 'BIO-QUARANTINE LAB', '#07111c', '#ff3d57', '#00e5ff') })
+      );
+      cryoSignOut.position.set(0, 4.9, 39.52); scene.add(cryoSignOut); arenaDecoMeshes.push(cryoSignOut);
+
+      // Крио-капсулы и био-колбы с образцами вдоль стен лаборатории
+      const glassMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.30 });
+      const cryoTubeSpots = [
+        [-8.2, 51, false], [-8.2, 45, false], [8.2, 51, false], [8.2, 45, false],
+        [-20, 26, true], [20, 26, true], [-20, 10, false], [20, 10, false],
+        [-34, 8, true], [34, 8, true], [-34, -24, true], [34, -24, true]
+      ];
+      cryoTubeSpots.forEach(([cx, cz, isBio]) => {
         const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.5, 12), chBlockMat);
         base.position.set(cx, 0.25, cz); scene.add(base); arenaDecoMeshes.push(base);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.5, 12), chBlockMat);
-        cap.position.set(cx, 3.4, cz); scene.add(cap); arenaDecoMeshes.push(cap);
-        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 2.7, 12), glassMat);
-        tube.position.set(cx, 1.85, cz); scene.add(tube); arenaDecoMeshes.push(tube);
-        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.2, 8), chNeonA);
-        core.position.set(cx, 1.85, cz); scene.add(core); arenaDecoMeshes.push(core);
-        storyAnimProps.push({ kind: 'bob', mesh: core, baseY: 1.85, amp: 0.12, speed: 2.2, phase: cx + cz });
-        solidAABBs.push({ minX: cx - 1.2, maxX: cx + 1.2, minY: 0, maxY: 3.7, minZ: cz - 1.2, maxZ: cz + 1.2 });
+        cap.position.set(cx, 3.6, cz); scene.add(cap); arenaDecoMeshes.push(cap);
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 2.9, 12), isBio ? bioGreenMat : glassMat);
+        tube.position.set(cx, 1.95, cz); scene.add(tube); arenaDecoMeshes.push(tube);
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.1, 8), isBio ? neonGreenMat : chNeonA);
+        core.position.set(cx, 1.95, cz); scene.add(core); arenaDecoMeshes.push(core);
+        storyAnimProps.push({ kind: 'bob', mesh: core, baseY: 1.95, amp: 0.14, speed: 2.2, phase: cx + cz });
+        solidAABBs.push({ minX: cx - 1.2, maxX: cx + 1.2, minY: 0, maxY: 3.9, minZ: cz - 1.2, maxZ: cz + 1.2 });
       });
 
-      // Переборки лабораторных отсеков с широкими проходами
+      // Герметичные лабораторные переборки с арками дезактивации
       addSolidBox(-42, -7, 0, 6.2, 16, 17, chWallMat);
       addSolidBox(  7, 42, 0, 6.2, 16, 17, chWallMat);
       addDecoBox(-24.5, 4.4, 16.5, 35, 0.16, 1.1, chNeonA);
       addDecoBox( 24.5, 4.4, 16.5, 35, 0.16, 1.1, chNeonA);
+      addDecoBox(0, 0.04, 16.5, 14.0, 0.03, 1.2, hazMat);
+      addDecoBox(0, 5.2, 16.5, 14.2, 0.25, 0.9, chBlockMat);
 
       addSolidBox(-42, -9, 0, 6.2, -14, -13, chWallMat);
       addSolidBox(  9, 42, 0, 6.2, -14, -13, chWallMat);
       addDecoBox(-25.5, 4.4, -13.5, 33, 0.16, 1.1, chNeonB);
       addDecoBox( 25.5, 4.4, -13.5, 33, 0.16, 1.1, chNeonB);
+      addDecoBox(0, 0.04, -13.5, 18.0, 0.03, 1.2, hazMat);
+      const qBanner = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 2.2),
+        new THREE.MeshBasicMaterial({ map: makeLoreSignTex('BIO-LOCKDOWN ZONE', 'DECONTAMINATION SECTOR', '#12060a', '#ff3d57', '#ffab00') })
+      );
+      qBanner.position.set(0, 4.9, -12.9); scene.add(qBanner); arenaDecoMeshes.push(qBanner);
 
-      // Лабораторные консоли-укрытия (проверенные координаты, свободные от терминалов и спавна)
+      // Лабораторные диагностические столы-консоли с экранами (укрытия)
       [[-8, 30], [8, 30], [-10, -2], [10, -2], [-12, -26], [12, -26]].forEach(([bx, bz]) => {
-        addSolidBox(bx - 2.6, bx + 2.6, 0, 1.4, bz - 0.6, bz + 0.6, chBlockMat);
-        addDecoBox(bx, 1.44, bz, 5.2, 0.08, 1.24, chNeonA);
+        addSolidBox(bx - 2.6, bx + 2.6, 0, 1.35, bz - 0.6, bz + 0.6, chBlockMat);
+        addDecoBox(bx, 1.40, bz, 5.2, 0.08, 1.24, chNeonA);
+        const mon = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), labMonMat);
+        mon.position.set(bx, 1.85, bz + 0.35);
+        mon.rotation.x = -0.25;
+        scene.add(mon); arenaDecoMeshes.push(mon);
       });
 
-      // Локальные тёмно-атмосферные светильники (мерцающий красный аварийный свет в криокамере + холодный синий в коридорах)
-      addStoryLight(0xff1744, 2.4, 22, 0, 4.8, 48, 'alarm');
+      // Гигантские броневорота выхода из Сектора-0 на северной стене
+      addDecoBox(0, 3.4, -59.0, 14.0, 6.8, 0.6, pipeMat);
+      addDecoBox(-6.6, 3.4, -58.6, 0.9, 6.8, 0.9, chBlockMat);
+      addDecoBox( 6.6, 3.4, -58.6, 0.9, 6.8, 0.9, chBlockMat);
+      addDecoBox(0, 0.05, -57.8, 14.0, 0.04, 1.4, hazMat);
+      const exitSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(11.0, 3.4),
+        new THREE.MeshBasicMaterial({ map: makeLoreSignTex('EXIT AIRLOCK', 'SURFACE ELEVATOR // SEALED', '#0a121e', '#ff3d57', '#00e5ff') })
+      );
+      exitSign.position.set(0, 4.4, -58.55); scene.add(exitSign); arenaDecoMeshes.push(exitSign);
+
+      addStoryLight(0xff1744, 2.5, 22, 0, 4.8, 48, 'alarm');
       addStoryLight(0x00e5ff, 2.2, 26, 0, 4.8, 26, 'pulse');
-      addStoryLight(0x00e5ff, 2.0, 28, -16, 4.8, 2, 'strobe');
-      addStoryLight(0x00e5ff, 2.0, 28,  16, 4.8, 2, 'pulse');
-      addStoryLight(0xff3d57, 2.4, 30, 0, 4.8, -28, 'alarm');
+      addStoryLight(0x00e676, 1.9, 28, -18, 4.8, 2, 'strobe');
+      addStoryLight(0x00e5ff, 1.9, 28,  18, 4.8, 2, 'pulse');
+      addStoryLight(0xff3d57, 2.4, 32, 0, 4.8, -32, 'alarm');
     } else if (chapterId === 2) {
-      // ===== ГЛАВА 2: КИБЕРПАНК-КРЫША «НЕО-АРКАДИЯ» (НЕБОСКРЁБЫ, ДИРИЖАБЛЬ, БИЛБОРДЫ, БУНКЕРЫ, ВЕРТОПЛОЩАДКА) =====
+      // ===== ГЛАВА 2: ПОЛИГОН «НЕО-АРКАДИЯ» (КИБЕРПАНК-КРЫША + МЕГАПОЛИС + ТИР-МИШЕНИ + ДИРИЖАБЛЬ) =====
       const chNeonGold  = new THREE.MeshBasicMaterial({ color: 0xffc400 });
-      const chNeonGreen = new THREE.MeshBasicMaterial({ color: 0x00e676 });
       const chContainerRed  = new THREE.MeshStandardMaterial({ color: 0x3b1a2e, roughness: 0.55, metalness: 0.45 });
       const chContainerTeal = new THREE.MeshStandardMaterial({ color: 0x163142, roughness: 0.55, metalness: 0.45 });
       const chContainerGold = new THREE.MeshStandardMaterial({ color: 0x3d3018, roughness: 0.55, metalness: 0.45 });
 
-      // 1. Две снайперские вышки со световыми антеннами-шпилями на вершине
       TOWERS = [
         { cx: -34, cz: -30, accent: chNeonA },
         { cx:  34, cz:  26, accent: chNeonB }
@@ -7550,7 +8542,6 @@ function initGame() {
         storyAnimProps.push({ kind: 'blink', mesh: tip, speed: 4.0, phase: t.cx });
       });
 
-      // 2. Панорама ночного киберпанк-мегаполиса за стенами крыши (28 небоскрёбов со светящимися окнами!)
       const skylineTex = (() => {
         const c = document.createElement('canvas'); c.width = 128; c.height = 256;
         const ctx = c.getContext('2d');
@@ -7586,7 +8577,6 @@ function initGame() {
         addDecoBox(sx, sh - 3.9, sz, sw + 0.3, 0.45, sd + 0.3, capCol);
       });
 
-      // 3. Патрульный кибер-дирижабль в ночном небе + 2 качающихся прожекторных луча
       const blimpGroup = new THREE.Group();
       const blimpHull = new THREE.Mesh(
         new THREE.CylinderGeometry(2.4, 1.8, 15.0, 12),
@@ -7606,7 +8596,6 @@ function initGame() {
       scene.add(blimpGroup); arenaDecoMeshes.push(blimpGroup);
       storyAnimProps.push({ kind: 'orbit', mesh: blimpGroup, radius: 46, baseY: 31, speed: 0.14, phase: 0.8 });
 
-      // Два зенитных прожектора на углах крыши, скользящие по небу
       [[-56, -56, 0x00e5ff, 0], [56, 56, 0xff2a85, 2.2]].forEach(([px, pz, colHex, ph]) => {
         const pivot = new THREE.Group();
         pivot.position.set(px, 8.6, pz);
@@ -7614,42 +8603,18 @@ function initGame() {
           new THREE.ConeGeometry(6.5, 42, 14, 1, true),
           new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
         );
-        cone.position.y = 21;
-        cone.rotation.z = Math.PI;
-        pivot.add(cone);
-        scene.add(pivot); arenaDecoMeshes.push(pivot);
+        cone.position.y = 21; cone.rotation.z = Math.PI;
+        pivot.add(cone); scene.add(pivot); arenaDecoMeshes.push(pivot);
         storyAnimProps.push({ kind: 'sway', mesh: pivot, baseX: (pz < 0 ? 0.35 : -0.35), baseZ: (px < 0 ? -0.35 : 0.35), amp: 0.28, speed: 0.55, phase: ph });
       });
 
-      // 4. Огромные неоновые голо-билборды на стенах периметра полигона
-      const makeBillboardTex = (title, sub, colA, colB) => {
-        const c = document.createElement('canvas'); c.width = 512; c.height = 192;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#090c1c'; ctx.fillRect(0, 0, 512, 192);
-        ctx.strokeStyle = colA; ctx.lineWidth = 8; ctx.strokeRect(8, 8, 496, 176);
-        ctx.fillStyle = colA; ctx.font = 'bold 54px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(title, 256, 92);
-        ctx.fillStyle = colB; ctx.font = 'bold 28px monospace';
-        ctx.fillText(sub, 256, 144);
-        return new THREE.CanvasTexture(c);
-      };
-      const bbNorth = new THREE.Mesh(
-        new THREE.PlaneGeometry(26, 9.5),
-        new THREE.MeshBasicMaterial({ map: makeBillboardTex('NEO-ARCADIA', 'SECTOR 02 • PROVING GROUND', '#00e5ff', '#ff2a85') })
-      );
+      const bbNorth = new THREE.Mesh(new THREE.PlaneGeometry(26, 9.5), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('NEO-ARCADIA', 'SECTOR 02 • PROVING GROUND', '#090c1c', '#00e5ff', '#ff2a85') }));
       bbNorth.position.set(0, 12.5, -59.2); scene.add(bbNorth); arenaDecoMeshes.push(bbNorth);
-      const bbWest = new THREE.Mesh(
-        new THREE.PlaneGeometry(24, 9.0),
-        new THREE.MeshBasicMaterial({ map: makeBillboardTex('ORACLE CORP', 'AUTONOMOUS DEFENSE NET', '#ff2a85', '#ffc400') })
-      );
+      const bbWest = new THREE.Mesh(new THREE.PlaneGeometry(24, 9.0), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('ORACLE CORP', 'AUTONOMOUS DEFENSE NET', '#090c1c', '#ff2a85', '#ffc400') }));
       bbWest.rotation.y = Math.PI / 2; bbWest.position.set(-59.2, 12.2, 0); scene.add(bbWest); arenaDecoMeshes.push(bbWest);
-      const bbEast = new THREE.Mesh(
-        new THREE.PlaneGeometry(24, 9.0),
-        new THREE.MeshBasicMaterial({ map: makeBillboardTex('CYBER SECTOR', 'COMBAT RANGE // LIVE FIRE', '#00e676', '#00e5ff') })
-      );
+      const bbEast = new THREE.Mesh(new THREE.PlaneGeometry(24, 9.0), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('CYBER RANGE', 'LIVE COMBAT POLYGON', '#090c1c', '#00e676', '#00e5ff') }));
       bbEast.rotation.y = -Math.PI / 2; bbEast.position.set(59.2, 12.2, 0); scene.add(bbEast); arenaDecoMeshes.push(bbEast);
 
-      // 5. Центральная неоновая эстакада (y = 3.6) с светящимися воротами-арками и вращающимся голо-кольцом
       addSolidBox(-14, 14, 3.25, 3.6, -2.5, 2.5, bridgeMat, true);
       addRamp(-23, -14, -2.5, 2.5, 'x', -23, -14, 0, 3.6, rampMat);
       addRamp( 14,  23, -2.5, 2.5, 'x',  23,  14, 0, 3.6, rampMat);
@@ -7660,21 +8625,12 @@ function initGame() {
         addDecoBox(ax, 6.2,  2.5, 0.42, 5.2, 0.42, chWallMat);
         addDecoBox(ax, 8.8,  0,   0.38, 0.38, 5.4, idx % 2 === 0 ? chNeonA : chNeonB);
       });
-      const centerHoloRing = new THREE.Mesh(
-        new THREE.TorusGeometry(3.2, 0.12, 8, 28),
-        chNeonB
-      );
-      centerHoloRing.position.set(0, 10.6, 0);
-      scene.add(centerHoloRing); arenaDecoMeshes.push(centerHoloRing);
+      const centerHoloRing = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.12, 8, 28), chNeonB);
+      centerHoloRing.position.set(0, 10.6, 0); scene.add(centerHoloRing); arenaDecoMeshes.push(centerHoloRing);
       storyAnimProps.push({ kind: 'spinY', mesh: centerHoloRing, speed: 0.9 });
 
-      // 6. Посадочная площадка дронов «H» на севере полигона (вокруг терминала 0, -40)
-      const heliOuter = new THREE.Mesh(
-        new THREE.RingGeometry(8.2, 8.8, 36),
-        new THREE.MeshBasicMaterial({ color: 0xffc400, side: THREE.DoubleSide })
-      );
-      heliOuter.rotation.x = -Math.PI / 2; heliOuter.position.set(0, 0.06, -40);
-      scene.add(heliOuter); arenaDecoMeshes.push(heliOuter);
+      const heliOuter = new THREE.Mesh(new THREE.RingGeometry(8.2, 8.8, 36), new THREE.MeshBasicMaterial({ color: 0xffc400, side: THREE.DoubleSide }));
+      heliOuter.rotation.x = -Math.PI / 2; heliOuter.position.set(0, 0.06, -40); scene.add(heliOuter); arenaDecoMeshes.push(heliOuter);
       addDecoBox(-3.0, 0.06, -40, 0.9, 0.04, 6.4, chNeonGold);
       addDecoBox( 3.0, 0.06, -40, 0.9, 0.04, 6.4, chNeonGold);
       addDecoBox( 0.0, 0.06, -40, 6.0, 0.04, 0.9, chNeonGold);
@@ -7683,20 +8639,31 @@ function initGame() {
         storyAnimProps.push({ kind: 'blink', mesh: hLed, speed: 5.0, phase: idx });
       });
 
-      // 7. Два сквозных тактических ангара-бункера (не пересекаются ни с одним терминалом/спавном!)
+      // Ангары с вращающимися радарными тарелками на крыше
       [
         { x1: -46, x2: -34, z1: 22, z2: 34, neon: chNeonA },
         { x1:  34, x2:  46, z1: -36, z2: -24, neon: chNeonB }
       ].forEach(hg => {
         const h = 4.2, t = 0.65;
+        const cx = (hg.x1 + hg.x2) / 2, cz = (hg.z1 + hg.z2) / 2;
         addSolidBox(hg.x1, hg.x1 + t, 0, h, hg.z1, hg.z2, chWallMat);
         addSolidBox(hg.x2 - t, hg.x2, 0, h, hg.z1, hg.z2, chWallMat);
         addSolidBox(hg.x1, hg.x2, h - 0.35, h, hg.z1, hg.z2, bridgeMat, true);
-        addDecoBox((hg.x1 + hg.x2) / 2, h + 0.06, hg.z1, hg.x2 - hg.x1, 0.16, 0.16, hg.neon);
-        addDecoBox((hg.x1 + hg.x2) / 2, h + 0.06, hg.z2, hg.x2 - hg.x1, 0.16, 0.16, hg.neon);
+        addDecoBox(cx, h + 0.06, hg.z1, hg.x2 - hg.x1, 0.16, 0.16, hg.neon);
+        addDecoBox(cx, h + 0.06, hg.z2, hg.x2 - hg.x1, 0.16, 0.16, hg.neon);
+        const dishGrp = new THREE.Group();
+        dishGrp.position.set(cx, h + 1.8, cz);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 8), chWallMat);
+        mast.position.y = -0.9;
+        const dish = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.9, 12, 1, true), chBlockMat);
+        dish.rotation.x = Math.PI * 0.35;
+        const dishRim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.08, 6, 16), hg.neon);
+        dishRim.rotation.x = Math.PI * 0.85;
+        dishGrp.add(mast, dish, dishRim);
+        scene.add(dishGrp); arenaDecoMeshes.push(dishGrp);
+        storyAnimProps.push({ kind: 'spinY', mesh: dishGrp, speed: 0.7 });
       });
 
-      // 8. Стилизованные грузовые контейнеры-укрытия (разных цветов, с неоновой обводкой и штабелями)
       const cargoContainers = [
         { x: -14, z:  16, w: 6.2, h: 2.3, d: 2.2, mat: chContainerTeal, neon: chNeonA },
         { x:  14, z:  16, w: 6.2, h: 2.3, d: 2.2, mat: chContainerRed,  neon: chNeonB },
@@ -7714,14 +8681,21 @@ function initGame() {
         addDecoBox(c.x, c.h * 0.5, c.z - c.d / 2 - 0.03, c.w * 0.72, 0.14, 0.04, c.neon);
       });
 
-      // 9. Светящаяся взлётная разметка центральной аллеи + фонарные столбы вдоль старта
+      // Голо-мишени стрелкового полигона по флангам
+      [[-50, -24], [-50, -14], [50, 12], [50, 22]].forEach(([tx, tz], idx) => {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 18), idx % 2 === 0 ? chNeonA : chNeonB);
+        ring.position.set(tx, 2.2, tz);
+        ring.rotation.y = tx < 0 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(ring); arenaDecoMeshes.push(ring);
+        storyAnimProps.push({ kind: 'bob', mesh: ring, baseY: 2.2, amp: 0.35, speed: 2.4, phase: idx * 1.4 });
+      });
+
       addDecoBox(0, 0.04, 24, 3.6, 0.03, 36, new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.16 }));
       [[-8, 38], [8, 38], [-8, 22], [8, 22], [-22, -28], [22, -28]].forEach(([fx, fz], idx) => {
         addSolidBox(fx - 0.25, fx + 0.25, 0, 5.4, fz - 0.25, fz + 0.25, chWallMat);
         addDecoBox(fx, 5.5, fz, 1.3, 0.22, 0.55, idx % 2 === 0 ? chNeonA : chNeonB);
       });
 
-      // 10. Контрастное киберпанк-освещение (циан + маджента + янтарь на вертоплощадке)
       addStoryLight(0x00e5ff, 2.2, 38, -22, 7.5, 22, 'pulse');
       addStoryLight(0xff2a85, 2.2, 38,  22, 7.5, 22, 'pulse');
       addStoryLight(0xff2a85, 2.4, 42,   0, 9.0,  0, 'pulse');
@@ -7729,57 +8703,129 @@ function initGame() {
       addStoryLight(0x00e5ff, 2.0, 34, -34, 12.0, -30, 'pulse');
       addStoryLight(0xff2a85, 2.0, 34,  34, 12.0,  26, 'pulse');
     } else if (chapterId === 3) {
-      // ===== ГЛАВА 3: ИНДУСТРИАЛЬНЫЙ РЕАКТОРНЫЙ ЦЕХ (ВРАЩАЮЩЕЕСЯ ЯДРО + ПЛАЗМА-КАНАЛЫ) =====
-      // Центральная колонна реактора + вращающиеся огненные энергокольца!
-      addSolidBox(-5.8, 5.8, 0, 13.0, -5.8, 5.8, chWallMat);
+      // ===== ГЛАВА 3: БЛОК «РЕАКТОРНЫЙ ЦЕХ» (ТЕРМОЯДЕРНОЕ ЯДРО, МОСТОВОЙ КРАН, ТРУБЫ ОХЛАЖДЕНИЯ, ТУРБИНЫ) =====
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x3b251c, roughness: 0.55, metalness: 0.65 });
+      const pipeMat  = new THREE.MeshStandardMaterial({ color: 0x4d3122, roughness: 0.45, metalness: 0.72 });
+      const hazMat   = new THREE.MeshBasicMaterial({ map: makeHazardStripeTex('#ffab00', '#1c120d', 12, 1) });
+      const magmaMat = new THREE.MeshBasicMaterial({ color: 0xff5722 });
+
+      // 1. Центральный термоядерный реактор (высота 19м) + светящаяся плазменная камера + 3 вращающихся кольца
+      addSolidBox(-5.8, 5.8, 0, 14.5, -5.8, 5.8, chWallMat);
       const coreCyl = new THREE.Mesh(
-        new THREE.CylinderGeometry(6.3, 6.3, 1.6, 16),
-        new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.75 })
+        new THREE.CylinderGeometry(6.35, 6.35, 3.2, 18),
+        new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.82 })
       );
-      coreCyl.position.set(0, 5.2, 0); scene.add(coreCyl); arenaDecoMeshes.push(coreCyl);
+      coreCyl.position.set(0, 6.0, 0); scene.add(coreCyl); arenaDecoMeshes.push(coreCyl);
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 6.2, 4.5, 12), steelMat);
+      topCap.position.set(0, 16.5, 0); scene.add(topCap); arenaDecoMeshes.push(topCap);
+      addDecoBox(0, 0.05, 0, 15.2, 0.04, 15.2, hazMat);
 
       for (let r = 0; r < 3; r++) {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(8.2 + r * 0.9, 0.24, 8, 28),
-          r % 2 === 0 ? chNeonA : chNeonB
-        );
-        ring.position.set(0, 3.6 + r * 2.4, 0);
-        ring.rotation.x = Math.PI / 2 + (r - 1) * 0.25;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(8.4 + r * 1.0, 0.26, 8, 28), r % 2 === 0 ? chNeonA : chNeonB);
+        ring.position.set(0, 3.8 + r * 2.5, 0);
+        ring.rotation.x = Math.PI / 2 + (r - 1) * 0.24;
         scene.add(ring); arenaDecoMeshes.push(ring);
-        storyAnimProps.push({ kind: 'spinY', mesh: ring, speed: (r % 2 === 0 ? 1.1 : -1.4) });
+        storyAnimProps.push({ kind: 'spinY', mesh: ring, speed: (r % 2 === 0 ? 1.15 : -1.45) });
       }
 
-      // Светящиеся энергоканалы в полу (декоративные)
-      addDecoBox(0, 0.04, 0, 114, 0.04, 2.2, chNeonB);
-      addDecoBox(0, 0.04, 0, 2.2, 0.04, 114, chNeonA);
+      // 4 гигантские трубы охлаждения от вершины реактора к угловым градирням!
+      [[-46, -46], [46, -46], [-46, 46], [46, 46]].forEach(([cx, cz]) => {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.4, 18.0, 14), steelMat);
+        tower.position.set(cx, 9.0, cz); scene.add(tower); arenaDecoMeshes.push(tower);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.25, 8, 18), chNeonA);
+        rim.rotation.x = Math.PI / 2; rim.position.set(cx, 18.0, cz); scene.add(rim); arenaDecoMeshes.push(rim);
+        solidAABBs.push({ minX: cx - 5.2, maxX: cx + 5.2, minY: 0, maxY: 18, minZ: cz - 5.2, maxZ: cz + 5.2 });
+        // Наклонная труба сверху от реактора к градирне
+        const pStart = new THREE.Vector3(0, 15.5, 0), pEnd = new THREE.Vector3(cx, 13.5, cz);
+        const pDir = new THREE.Vector3().subVectors(pEnd, pStart);
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, pDir.length(), 10), pipeMat);
+        pipe.position.copy(pStart).add(pEnd).multiplyScalar(0.5);
+        pipe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pDir.normalize());
+        scene.add(pipe); arenaDecoMeshes.push(pipe);
+      });
 
-      // Северная металлическая эстакада (y = 3.6) с двумя пандусами
+      // 2. Промышленный мостовой кран высоко над цехом с движущейся кареткой!
+      addDecoBox(0, 14.8, 22, 118, 1.1, 1.4, steelMat);
+      addDecoBox(0, 14.2, 22, 118, 0.25, 1.45, hazMat);
+      const craneTrolley = new THREE.Group();
+      craneTrolley.position.set(0, 13.5, 22);
+      const trolleyBox = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.6, 2.8), hazMat);
+      const hookCable = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 5.0, 6), pipeMat);
+      hookCable.position.y = -3.2;
+      const hookGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), chNeonA);
+      hookGlow.position.y = -5.8;
+      craneTrolley.add(trolleyBox, hookCable, hookGlow);
+      scene.add(craneTrolley); arenaDecoMeshes.push(craneTrolley);
+      storyAnimProps.push({ kind: 'slideX', mesh: craneTrolley, baseX: 0, amp: 34, speed: 0.32, phase: 0 });
+
+      // 3. Раскалённые плазменные каналы в полу с защитными полосами
+      addDecoBox(0, 0.04, 0, 114, 0.04, 2.4, magmaMat);
+      addDecoBox(0, 0.04, 0, 2.4, 0.04, 114, chNeonA);
+      addDecoBox(0, 0.03, -1.65, 114, 0.03, 0.55, hazMat);
+      addDecoBox(0, 0.03,  1.65, 114, 0.03, 0.55, hazMat);
+
+      // 4. Индустриальные предупреждающие табло на стенах цеха
+      const rSignN = new THREE.Mesh(new THREE.PlaneGeometry(24, 8.2), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('REACTOR BLOCK 03', 'CORE TEMP 98% // OVERHEAT!', '#1a0a04', '#ff9100', '#ff3d00') }));
+      rSignN.position.set(0, 11.2, -59.2); scene.add(rSignN); arenaDecoMeshes.push(rSignN);
+      const rSignW = new THREE.Mesh(new THREE.PlaneGeometry(20, 7.2), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('COOLANT VALVE W', 'HIGH PRESSURE THERMAL LINE', '#1a0a04', '#ffab00', '#ff5722') }));
+      rSignW.rotation.y = Math.PI / 2; rSignW.position.set(-59.2, 10.5, -6); scene.add(rSignW); arenaDecoMeshes.push(rSignW);
+      const rSignE = new THREE.Mesh(new THREE.PlaneGeometry(20, 7.2), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('COOLANT VALVE E', 'HIGH PRESSURE THERMAL LINE', '#1a0a04', '#ffab00', '#ff5722') }));
+      rSignE.rotation.y = -Math.PI / 2; rSignE.position.set(59.2, 10.5, -6); scene.add(rSignE); arenaDecoMeshes.push(rSignE);
+
+      // 5. Северная эстакада управления (y = 3.6) с двумя пандусами и опорными колоннами
       addSolidBox(-16, 16, 3.25, 3.6, -26, -18, bridgeMat, true);
       addRamp(-25, -16, -26, -18, 'x', -25, -16, 0, 3.6, rampMat);
       addRamp( 16,  25, -26, -18, 'x',  25,  16, 0, 3.6, rampMat);
-      addDecoBox(0, 3.45, -17.9, 32, 0.14, 0.14, chNeonA);
-      addDecoBox(0, 3.45, -26.1, 32, 0.14, 0.14, chNeonB);
+      addDecoBox(0, 3.45, -17.9, 32, 0.16, 0.16, chNeonA);
+      addDecoBox(0, 3.45, -26.1, 32, 0.16, 0.16, chNeonB);
+      [-14, 14].forEach(px => {
+        addSolidBox(px - 0.6, px + 0.6, 0, 3.25, -25.4, -24.2, steelMat);
+        addSolidBox(px - 0.6, px + 0.6, 0, 3.25, -19.8, -18.6, steelMat);
+      });
 
-      // Массивные турбины-колонны по бокам цеха
-      [[-24, 16], [24, 16], [-24, -6], [24, -6], [-16, 30], [16, 30]].forEach(([tx, tz]) => {
+      // 6. Боковые генераторы-турбины с вращающимися огненными роторами + теплообменные котлы у клапанов
+      [[-24, 16], [24, 16], [-24, -6], [24, -6], [-16, 30], [16, 30]].forEach(([tx, tz], idx) => {
         addSolidBox(tx - 2.2, tx + 2.2, 0, 4.2, tz - 2.2, tz + 2.2, chBlockMat);
         addDecoBox(tx, 2.0, tz, 4.55, 0.18, 4.55, chNeonB);
         addDecoBox(tx, 3.6, tz, 4.55, 0.18, 4.55, chNeonA);
+        const rotor = new THREE.Group();
+        rotor.position.set(tx, 4.65, tz);
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 0.55), chNeonA);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 3.8), chNeonB);
+        rotor.add(b1, b2);
+        scene.add(rotor); arenaDecoMeshes.push(rotor);
+        storyAnimProps.push({ kind: 'spinY', mesh: rotor, speed: idx % 2 === 0 ? 3.2 : -3.2 });
       });
 
-      addStoryLight(0xff6d00, 3.2, 42, 0, 6.5, 0, 'pulse');
-      addStoryLight(0xff3d00, 2.0, 28, -28, 4.5, -6, 'alarm');
-      addStoryLight(0xff3d00, 2.0, 28,  28, 4.5, -6, 'alarm');
-      addStoryLight(0xff9100, 2.0, 30, 0, 6.2, -22, 'pulse');
-    } else if (chapterId === 4) {
-      // ===== ГЛАВА 4: ЗАКРЫТЫЙ ДАТА-ЦЕНТР «СЕРВЕРНЫЙ АРХИВ» + ЗОЛОТОЕ ХРАНИЛИЩЕ =====
-      const ceilMat = new THREE.MeshStandardMaterial({ color: 0x051112, roughness: 0.9, metalness: 0.5 });
-      addDecoBox(0, 7.0, 0, 120, 0.4, 120, ceilMat);
-      for (let cz = -40; cz <= 48; cz += 14) {
-        addDecoBox(0, 6.7, cz, 118, 0.25, 0.5, chNeonA);
-      }
+      // Огромные цилиндрические бойлеры охлаждения за западным и восточным клапанами
+      [[-45, -6], [45, -6]].forEach(([bx, bz]) => {
+        const boiler = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 8.5, 14), pipeMat);
+        boiler.position.set(bx, 4.25, bz); scene.add(boiler); arenaDecoMeshes.push(boiler);
+        addDecoBox(bx, 4.5, bz, 6.7, 0.28, 6.7, chNeonB);
+        solidAABBs.push({ minX: bx - 3.3, maxX: bx + 3.3, minY: 0, maxY: 8.5, minZ: bz - 3.3, maxZ: bz + 3.3 });
+      });
 
-      // Ряды высоких серверных стоек с мигающими диодами
+      addStoryLight(0xff6d00, 3.4, 46, 0, 7.2, 0, 'pulse');
+      addStoryLight(0xff3d00, 2.2, 30, -32, 4.5, -6, 'alarm');
+      addStoryLight(0xff3d00, 2.2, 30,  32, 4.5, -6, 'alarm');
+      addStoryLight(0xff9100, 2.2, 34, 0, 6.2, -22, 'pulse');
+    } else if (chapterId === 4) {
+      // ===== ГЛАВА 4: УЗЕЛ «СЕРВЕРНЫЙ АРХИВ» (МЕЙНФРЕЙМЫ, МАТРИЦА ДАННЫХ, ЗОЛОТОЕ ХРАНИЛИЩЕ) =====
+      const ceilMat = new THREE.MeshStandardMaterial({ color: 0x041011, roughness: 0.9, metalness: 0.5 });
+      const rackMat = new THREE.MeshStandardMaterial({ map: makeServerRackTex(), roughness: 0.45, metalness: 0.6 });
+      const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd740 });
+      const dataColMat = new THREE.MeshBasicMaterial({ color: 0x18ffff, transparent: true, opacity: 0.20 });
+
+      addDecoBox(0, 7.2, 0, 120, 0.4, 120, ceilMat);
+      for (let cz = -40; cz <= 48; cz += 14) {
+        addDecoBox(0, 6.9, cz, 118, 0.22, 0.45, chNeonA);
+      }
+      // Оптоволоконные шины данных вдоль потолка к узлу загрузки
+      [-4.2, 0, 4.2].forEach((dx, idx) => {
+        addDecoBox(dx, 6.72, 0, 0.22, 0.16, 114, idx === 1 ? chNeonB : chNeonA);
+      });
+
+      // Ряды высоких серверных стоек с детализированной текстурой блейд-серверов и мигающими диодами
       const serverRows = [
         [-24, -8, 18], [8, 24, 18],
         [-28, -12, 4], [12, 28, 4],
@@ -7787,64 +8833,128 @@ function initGame() {
         [-28, -12, -24], [12, 28, -24]
       ];
       serverRows.forEach(([x1, x2, zc], idx) => {
-        addSolidBox(x1, x2, 0, 4.8, zc - 1.1, zc + 1.1, chBlockMat);
+        addSolidBox(x1, x2, 0, 5.2, zc - 1.1, zc + 1.1, rackMat);
         const mx = (x1 + x2) / 2;
-        addDecoBox(mx, 2.4, zc - 1.14, x2 - x1, 0.12, 0.08, chNeonA);
-        addDecoBox(mx, 2.4, zc + 1.14, x2 - x1, 0.12, 0.08, chNeonB);
-        const led = addDecoBox(mx, 3.7, zc + 1.15, (x2 - x1) * 0.7, 0.16, 0.08, idx % 2 === 0 ? chNeonA : chNeonB);
+        addDecoBox(mx, 5.25, zc, x2 - x1 + 0.1, 0.14, 2.3, idx % 2 === 0 ? chNeonA : chNeonB);
+        const led = addDecoBox(mx, 4.2, zc + 1.16, (x2 - x1) * 0.72, 0.14, 0.08, idx % 2 === 0 ? chNeonA : chNeonB);
         storyAnimProps.push({ kind: 'blink', mesh: led, speed: 3.5 + (idx % 3), phase: idx * 1.3 });
       });
 
-      // Золотой павильон Секретного хранилища вокруг (0, 11) — место супер-сета брони в 4.2!
-      const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd740 });
-      [[-3.6, 7.4], [3.6, 7.4], [-3.6, 14.6], [3.6, 14.6]].forEach(([gx, gz]) => {
-        addSolidBox(gx - 0.35, gx + 0.35, 0, 4.6, gz - 0.35, gz + 0.35, chWallMat);
-        addDecoBox(gx, 2.3, gz, 0.76, 0.16, 0.76, goldMat);
+      // Голографические колонны потоков данных по бокам дата-центра
+      [[-44, 26], [44, 26], [-44, -6], [44, -6], [-44, -36], [44, -36]].forEach(([dx, dz], idx) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 7.0, 12), dataColMat);
+        col.position.set(dx, 3.5, dz); scene.add(col); arenaDecoMeshes.push(col);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.09, 6, 20), idx % 2 === 0 ? chNeonA : chNeonB);
+        ring.rotation.x = Math.PI / 2; ring.position.set(dx, 3.2, dz); scene.add(ring); arenaDecoMeshes.push(ring);
+        storyAnimProps.push({ kind: 'bob', mesh: ring, baseY: 3.4, amp: 2.2, speed: 1.5, phase: idx });
       });
-      addDecoBox(0, 4.65, 11, 7.8, 0.18, 7.8, goldMat);
-      addStoryLight(0xffd740, 2.6, 20, 0, 4.0, 11, 'pulse');
 
-      // Освещение серверных коридоров
-      addStoryLight(0x18ffff, 2.0, 28, 0, 5.2, 34, 'pulse');
-      addStoryLight(0x18ffff, 2.0, 28, 0, 5.2, -10, 'strobe');
-      addStoryLight(0x76ff03, 2.2, 30, 0, 5.2, -32, 'pulse');
+      // Информационные голо-табло Архива
+      const aSignN = new THREE.Mesh(new THREE.PlaneGeometry(22, 6.2), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('ARCHIVE NODE 04', 'ENCRYPTED MEMORY CORE // ORACLE', '#041415', '#18ffff', '#76ff03') }));
+      aSignN.position.set(0, 4.4, -59.1); scene.add(aSignN); arenaDecoMeshes.push(aSignN);
+
+      // ЗОЛОТОЕ ХРАНИЛИЩЕ СУПЕР-БРОНИ вокруг (0, 11) (ключевой объект миссии 4.2!)
+      [[-3.8, 7.2], [3.8, 7.2], [-3.8, 14.8], [3.8, 14.8]].forEach(([gx, gz]) => {
+        addSolidBox(gx - 0.35, gx + 0.35, 0, 4.8, gz - 0.35, gz + 0.35, chWallMat);
+        addDecoBox(gx, 2.4, gz, 0.82, 0.18, 0.82, goldMat);
+      });
+      addDecoBox(0, 4.85, 11, 8.2, 0.22, 8.2, goldMat);
+      const vaultFloorRing = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.5, 32), new THREE.MeshBasicMaterial({ color: 0xffd740, side: THREE.DoubleSide }));
+      vaultFloorRing.rotation.x = -Math.PI / 2; vaultFloorRing.position.set(0, 0.05, 11); scene.add(vaultFloorRing); arenaDecoMeshes.push(vaultFloorRing);
+      const vaultHoloRing = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.12, 8, 28), goldMat);
+      vaultHoloRing.rotation.x = Math.PI / 2; vaultHoloRing.position.set(0, 5.8, 11); scene.add(vaultHoloRing); arenaDecoMeshes.push(vaultHoloRing);
+      storyAnimProps.push({ kind: 'spinY', mesh: vaultHoloRing, speed: 1.4 });
+      const vaultSign = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.6), new THREE.MeshBasicMaterial({ map: makeLoreSignTex('PROTOTYPE VAULT', 'CLASS-S LEGENDARY ARMOR', '#161104', '#ffd740', '#ffffff') }));
+      vaultSign.position.set(0, 4.1, 14.95); scene.add(vaultSign); arenaDecoMeshes.push(vaultSign);
+
+      // Подвесное квантовое ядро загрузки данных над точкой удержания (0, -32) — не мешает ходить!
+      const dlCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), chNeonB);
+      dlCore.position.set(0, 5.2, -32); scene.add(dlCore); arenaDecoMeshes.push(dlCore);
+      storyAnimProps.push({ kind: 'spinXYZ', mesh: dlCore, speed: 1.2 });
+      const dlBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 1.4, 5.0, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x76ff03, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })
+      );
+      dlBeam.position.set(0, 2.5, -32); scene.add(dlBeam); arenaDecoMeshes.push(dlBeam);
+
+      addStoryLight(0xffd740, 2.8, 22, 0, 4.2, 11, 'pulse');
+      addStoryLight(0x18ffff, 2.2, 30, 0, 5.2, 34, 'pulse');
+      addStoryLight(0x18ffff, 2.1, 30, 0, 5.2, -10, 'strobe');
+      addStoryLight(0x76ff03, 2.5, 32, 0, 5.2, -32, 'pulse');
     } else if (chapterId === 5) {
-      // ===== ГЛАВА 5: ЦИТАДЕЛЬ «ЯДРО ОРАКУЛА» (БАГРОВО-ФИОЛЕТОВЫЙ ТРОННЫЙ ЗАЛ + КВАНТОВЫЕ КОЛЬЦА) =====
+      // ===== ГЛАВА 5: ЦИТАДЕЛЬ «ЯДРО ОРАКУЛА» (ТРОННЫЙ ЗАЛ СУПЕР-БОССА ИИ) =====
+      const altarMat = new THREE.MeshStandardMaterial({ color: 0x200a2d, roughness: 0.45, metalness: 0.65 });
+      const carpetMat = new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.24 });
+
       TOWERS = [
         { cx: -30, cz: -26, accent: chNeonB },
         { cx:  30, cz: -26, accent: chNeonB }
       ];
       TOWERS.forEach(t => buildClimbableTower(t.cx, t.cz, t.accent));
 
-      // Центральный командный мостик Ядра (y = 3.6)
+      // Багровая дорожка тронного зала от входа (z=48) к Алтарю Оракула (z=-36)
+      addDecoBox(0, 0.04, 16, 4.8, 0.03, 62, carpetMat);
+      addDecoBox(-2.5, 0.05, 16, 0.18, 0.03, 62, chNeonA);
+      addDecoBox( 2.5, 0.05, 16, 0.18, 0.03, 62, chNeonA);
+
+      // Монументальная колоннада с высокими фиолетово-багровыми арками собора ИИ
+      [34, 16, -2].forEach((az, idx) => {
+        [-11.5, 11.5].forEach(ax => {
+          addSolidBox(ax - 1.1, ax + 1.1, 0, 12.5, az - 1.1, az + 1.1, chWallMat);
+          addDecoBox(ax, 6.2, az, 2.35, 0.22, 2.35, idx % 2 === 0 ? chNeonA : chNeonB);
+          addDecoBox(ax, 11.8, az, 2.35, 0.22, 2.35, chNeonB);
+        });
+        addDecoBox(0, 12.6, az, 25.0, 0.8, 1.4, chWallMat);
+        addDecoBox(0, 12.15, az, 24.5, 0.18, 1.5, idx % 2 === 0 ? chNeonB : chNeonA);
+      });
+
+      // Центральный командный мостик Ядра (y = 3.6) с подъёмом
       addSolidBox(-14, 14, 3.25, 3.6, -28, -20, bridgeMat, true);
       addRamp(-14, 14, -20, -11, 'z', -11, -20, 0, 3.6, rampMat);
       addDecoBox(0, 3.45, -28.05, 28, 0.16, 0.16, chNeonB);
+      addDecoBox(0, 3.45, -19.95, 28, 0.14, 0.14, chNeonA);
 
-      // Квантовый обелиск Оракула в глубине зала + 3 огромных вращающихся гирокольца!
-      addSolidBox(-4.5, 4.5, 0, 14.0, -45, -37, chWallMat);
-      addDecoBox(0, 3.0, -41, 9.3, 0.24, 8.3, chNeonA);
-      addDecoBox(0, 7.0, -41, 9.3, 0.24, 8.3, chNeonB);
-      addDecoBox(0, 11.0, -41, 9.3, 0.24, 8.3, chNeonA);
+      // Возвышенный Алтарь Супер-Компьютера «ОРАКУЛ» (x ∈ [-9.5, 9.5], z ∈ [-47, -35.5], y = 0.8)
+      addSolidBox(-9.5, 9.5, 0, 0.8, -47, -35.5, altarMat, true);
+      // Коллизия монолита Супер-Компьютера «ОРАКУЛ» (чтобы игрок и враги не заходили внутрь корпуса, но выстрелы свободно попадали в босса!)
+      solidAABBs.push({ minX: -4.8, maxX: 4.8, minY: 0.8, maxY: 13.8, minZ: -44.0, maxZ: -38.4 });
+      addDecoBox(0, 0.82, -35.45, 19.2, 0.14, 0.16, chNeonB);
+      addDecoBox(-9.55, 0.82, -41.2, 0.16, 0.14, 11.6, chNeonA);
+      addDecoBox( 9.55, 0.82, -41.2, 0.16, 0.14, 11.6, chNeonA);
 
-      for (let q = 0; q < 3; q++) {
-        const qRing = new THREE.Mesh(
-          new THREE.TorusGeometry(9.0 + q * 1.8, 0.22, 8, 32),
-          q % 2 === 0 ? chNeonA : chNeonB
-        );
-        qRing.position.set(0, 7.5, -41);
-        scene.add(qRing); arenaDecoMeshes.push(qRing);
-        storyAnimProps.push({ kind: 'spinXYZ', mesh: qRing, speed: 0.7 + q * 0.35 });
-      }
+      // Боковые энерго-пилоны трона, питающие Оракула
+      [[-12.5, -41], [12.5, -41], [-18, -48], [18, -48]].forEach(([px, pz], idx) => {
+        addSolidBox(px - 1.4, px + 1.4, 0, 11.5, pz - 1.4, pz + 1.4, chWallMat);
+        addDecoBox(px, 3.5, pz, 3.0, 0.24, 3.0, chNeonB);
+        addDecoBox(px, 7.5, pz, 3.0, 0.24, 3.0, chNeonA);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), idx % 2 === 0 ? chNeonB : chNeonA);
+        orb.position.set(px, 12.8, pz); scene.add(orb); arenaDecoMeshes.push(orb);
+        storyAnimProps.push({ kind: 'bob', mesh: orb, baseY: 12.8, amp: 0.45, speed: 2.2, phase: idx });
+      });
 
-      // Оборонительные барьеры бастиона
-      [[-14, 22], [14, 22], [-18, 2], [18, 2], [0, 14]].forEach(([bx, bz]) => {
+      // Огромное знамя Цитадели позади трона
+      const citBanner = new THREE.Mesh(
+        new THREE.PlaneGeometry(28, 9.5),
+        new THREE.MeshBasicMaterial({ map: makeLoreSignTex('ORACLE CITADEL', 'PROTOCOL: ECLIPSE // CORE THRONE', '#16041c', '#ff1744', '#e040fb') })
+      );
+      citBanner.position.set(0, 13.8, -59.1); scene.add(citBanner); arenaDecoMeshes.push(citBanner);
+
+      // Витражные кибер-панели на восточной и западной стенах Цитадели
+      [-24, 0, 24].forEach((wz, idx) => {
+        addDecoBox(-59.1, 4.4, wz, 0.2, 7.2, 6.0, idx % 2 === 0 ? chNeonA : chNeonB);
+        addDecoBox( 59.1, 4.4, wz, 0.2, 7.2, 6.0, idx % 2 === 0 ? chNeonB : chNeonA);
+      });
+
+      // Оборонительные тактические барьеры бастиона (укрытие от ботов, при этом от мега-лазера нужно выбегать из красной зоны!)
+      [[-16, 22], [16, 22], [-20, 4], [20, 4], [0, 14]].forEach(([bx, bz]) => {
         addSolidBox(bx - 3.0, bx + 3.0, 0, 1.6, bz - 0.7, bz + 0.7, chBlockMat);
         addDecoBox(bx, 1.65, bz, 6.0, 0.1, 1.45, chNeonA);
       });
 
-      addStoryLight(0xff1744, 3.0, 48, 0, 8.5, -36, 'alarm');
-      addStoryLight(0xe040fb, 2.4, 36, 0, 6.5, 8, 'pulse');
+      addStoryLight(0xff1744, 3.2, 52, 0, 9.5, -36, 'alarm');
+      addStoryLight(0xe040fb, 2.5, 40, 0, 7.5, 8, 'pulse');
+      addStoryLight(0xe040fb, 2.0, 34, -28, 9.0, -24, 'pulse');
+      addStoryLight(0xff1744, 2.0, 34,  28, 9.0, -24, 'pulse');
     }
 
     bakeGroundNavGrid();
@@ -8013,6 +9123,11 @@ function initGame() {
       scene.remove(storyHoldZoneMesh);
       storyHoldZoneMesh = null;
     }
+    if (storyOracleDecoGroup) {
+      scene.remove(storyOracleDecoGroup);
+      storyOracleDecoGroup = null;
+    }
+    clearOracleBossEffects();
   }
 
   function showStoryRadio(speaker, color, text, duration = 4800) {
@@ -8135,7 +9250,7 @@ function initGame() {
   function spawnStoryWaveList(list, bannerText = null) {
     if (!Array.isArray(list)) return;
     list.forEach(eCfg => {
-      const safe = (eCfg.role === 'sniper' || eCfg.role === 'drone' || eCfg.role === 'boss_drone')
+      const safe = (eCfg.role === 'sniper' || eCfg.role === 'drone' || eCfg.role === 'boss_drone' || eCfg.role === 'boss_oracle')
         ? { x: eCfg.x, y: eCfg.y || 0, z: eCfg.z }
         : findSafeWorldSpot(eCfg.x, eCfg.y || 0, eCfg.z, 0.95);
       spawnEnemy(eCfg.role, 1, new THREE.Vector3(safe.x, safe.y, safe.z), false);
@@ -8310,6 +9425,18 @@ function initGame() {
 
     // Строим стилизованную 3D-карту главы
     buildStoryChapterMap(m.chapter);
+    // В миссиях 5.1 и 5.2 показываем Супер-Компьютер «ОРАКУЛ» на алтаре под защитным куполом (в 5.3 он оживает как живой босс!)
+    if (m.chapter === 5 && m.index !== 15) {
+      const decoOracle = buildOracleSuperBossModel(true);
+      decoOracle.root.position.set(0, 0.8, -41);
+      scene.add(decoOracle.root);
+      storyOracleDecoGroup = decoOracle.root;
+      if (decoOracle.oracleData && decoOracle.oracleData.gyroRings) {
+        decoOracle.oracleData.gyroRings.forEach((gr, gi) => {
+          storyAnimProps.push({ kind: 'spinXYZ', mesh: gr, speed: 0.65 + gi * 0.35 });
+        });
+      }
+    }
 
     // Спавним капсулы снаряжения на карте (с защитой от пересечения со стенами)
     (m.lootCrates || []).forEach(c => spawnStoryLootCrate(c));
@@ -9240,6 +10367,10 @@ function initGame() {
           }
           if (dotKilled) continue;
 
+          if (en.role === 'boss_oracle') {
+            updateOracleSuperBoss(en, dt);
+            continue;
+          }
           const bx = en.mesh.position.x, by = en.mesh.position.y, bz = en.mesh.position.z;
           const dxP = playerPos.x - bx, dyP = playerPos.y - by, dzP = playerPos.z - bz;
           const dist3D = Math.hypot(dxP, dyP, dzP) || 0.001;
@@ -9757,6 +10888,7 @@ function initGame() {
         bossStunBanner.classList.remove('show');
       }
 
+      updateOracleBossHud();
       drawRadar();
     } else if (state === 'CUTSCENE') {
       updateStoryCutscene(dt);
@@ -9801,6 +10933,10 @@ function initGame() {
         } else if (ap.kind === 'sway') {
           ap.mesh.rotation.z = ap.baseZ + Math.sin(clockTime * ap.speed + ap.phase) * ap.amp;
           ap.mesh.rotation.x = ap.baseX + Math.cos(clockTime * ap.speed * 0.7 + ap.phase) * (ap.amp * 0.6);
+        } else if (ap.kind === 'slideX') {
+          ap.mesh.position.x = ap.baseX + Math.sin(clockTime * ap.speed + ap.phase) * ap.amp;
+        } else if (ap.kind === 'spinZ') {
+          ap.mesh.rotation.z += ap.speed * dt;
         }
       }
     }
@@ -10224,8 +11360,8 @@ function initGame() {
   });
 
   document.getElementById('btn-dev-kill-all').addEventListener('click', () => {
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      killEnemy(i, true);
+    while (enemies.length > 0) {
+      killEnemy(enemies.length - 1, true);
     }
     waveEnemiesLeft = 0;
     playTone(260, 0.14, 'sawtooth', 0.09);
