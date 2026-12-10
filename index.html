@@ -5047,247 +5047,7 @@ function initGame() {
     
 
 
-  // ===================== МЕНЮ РАЗРАБОТЧИКА (ЧИТ-МЕНЮ) =====================
-  function updateDevHudBadge() {
-    const badge = document.getElementById('dev-hud-badge');
-    const isPlay = (state === 'PLAY');
-    btnJump.classList.toggle('fly-mode', devCheats.fly);
-    btnCrouch.classList.toggle('fly-mode', devCheats.fly);
-    if (!badge) return;
-    const tags = [];
-    if (devCheats.fly) tags.push('🕊️ ПОЛЁТ');
-    if (devCheats.noclip) tags.push('👻 СТЕНЫ');
-    if (devCheats.godMode) tags.push('🛡️ БОГ');
-    if (devCheats.unlockAllLevels) tags.push('🔓 УРОВНИ');
-    const shouldShow = isPlay && (devCheats.authed || tags.length > 0);
-    badge.classList.toggle('show', shouldShow);
-    badge.textContent = tags.length > 0 ? `🛠️ ${tags.join(' • ')}` : '🛠️ DEV';
-  }
-
-  function populateDevStorySelect() {
-    const sel = document.getElementById('dev-story-select');
-    if (!sel) return;
-    const prev = sel.value;
-    sel.innerHTML = '';
-    STORY_MISSIONS.forEach(m => {
-      const opt = document.createElement('option');
-      opt.value = String(m.index);
-      opt.textContent = `Гл.${m.chapter} • ${m.code}: ${m.title}`;
-      sel.appendChild(opt);
-    });
-    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
-    else sel.value = String(storyRuntime.missionIndex || 1);
-  }
-
-  function renderDevMenu() {
-    populateDevStorySelect();
-    const waveInp = document.getElementById('dev-arena-wave');
-    if (waveInp) waveInp.value = String(Math.max(1, wave || 1));
-
-    const bindToggleUI = (btnId, cardId, val) => {
-      const b = document.getElementById(btnId);
-      const c = document.getElementById(cardId);
-      if (b) { b.textContent = val ? 'ВКЛ' : 'ВЫКЛ'; b.classList.toggle('on', val); }
-      if (c) c.classList.toggle('on', val);
-    };
-    bindToggleUI('btn-dev-fly', 'dev-card-fly', devCheats.fly);
-    bindToggleUI('btn-dev-noclip', 'dev-card-noclip', devCheats.noclip);
-    bindToggleUI('btn-dev-unlock', 'dev-card-unlock', devCheats.unlockAllLevels);
-    bindToggleUI('btn-dev-god', 'dev-card-god', devCheats.godMode);
-  }
-
-  function openDevMenuEntry(fromScreen) {
-    devReturnScreen = fromScreen || 'MENU';
-    if (devCheats.authed) {
-      showScreen('DEV');
-    } else {
-      showScreen('DEV_AUTH');
-    }
-  }
-
-  function submitDevPassword() {
-    const inp = document.getElementById('dev-pass-input');
-    const err = document.getElementById('dev-pass-err');
-    const val = (inp ? inp.value : '').trim();
-    if (val === DEV_PASS) {
-      devCheats.authed = true;
-      if (inp) inp.value = '';
-      if (err) err.textContent = '';
-      playTone(660, 0.09, 'triangle', 0.09);
-      setTimeout(() => playTone(990, 0.14, 'triangle', 0.09), 85);
-      showScreen('DEV');
-    } else {
-      if (err) err.textContent = '❌ Неверный пароль!';
-      playTone(160, 0.16, 'sawtooth', 0.09);
-      vibrate([40, 30, 40]);
-      if (inp) { inp.value = ''; inp.focus(); }
-    }
-  }
-
-  function devJumpToArenaWave(targetWave) {
-    const w = clamp(Math.round(Number(targetWave) || 1), 1, 100);
-    enterFullscreenAndLandscape();
-    gameMode = 'ARENA';
-    storyRuntime.active = false;
-    clearStoryWorldObjects();
-    buildArenaMap();
-    pickups.forEach(p => scene.remove(p.mesh)); pickups.length = 0;
-    particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
-    tracers.forEach(t => scene.remove(t.line)); tracers.length = 0;
-
-    wave = w;
-    saveData.currentWave = w;
-    if (w > saveData.bestWave) saveData.bestWave = w;
-    diedByPoison = false; diedByBomb = false; diedByFall = false;
-    camShake = 0; recoilAmt = 0;
-    inBaseMode = false;
-    roundStarted = true;
-    if (baseGateBarrier) baseGateBarrier.visible = true;
-
-    playerPos.set(0, 0, 36);
-    playerVelY = 0;
-    isGrounded = true;
-    peakAirY = 0;
-    setCrouch(false);
-    currentEyeHeight = EYE_HEIGHT;
-    camYaw = 0; camPitch = 0; targetYaw = 0; targetPitch = 0;
-
-    hp = getMaxHp();
-    Object.keys(WEAPONS).forEach(wk => { ammo[wk] = getMagSize(wk); });
-    equipWeapon(saveData.selectedWeapon || 'rifle');
-    updateEmpButtonUI();
-    setupRoundEntities(w);
-    updatePlayerFlowField();
-    showScreen('PLAY');
-    announceWave(w);
-    updatePlayHUD();
-    lockPointerPC();
-  }
-
-  document.getElementById('btn-dev-menu-main').addEventListener('click', () => openDevMenuEntry('MENU'));
-  document.getElementById('btn-dev-menu-pause').addEventListener('click', () => openDevMenuEntry('SETTINGS'));
-  document.getElementById('dev-hud-badge').addEventListener('click', () => {
-    resetRightFirePad(); resetLeftJoystick(); aimTouchId = null;
-    openDevMenuEntry('PLAY');
-  });
-
-  document.getElementById('btn-dev-auth-cancel').addEventListener('click', () => showScreen(devReturnScreen));
-  document.getElementById('btn-dev-auth-submit').addEventListener('click', submitDevPassword);
-  document.getElementById('dev-pass-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); submitDevPassword(); }
-    if (e.key === 'Escape') { e.preventDefault(); showScreen(devReturnScreen); }
-  });
-
-  document.getElementById('btn-dev-fly').addEventListener('click', () => {
-    devCheats.fly = !devCheats.fly;
-    if (!devCheats.fly) {
-      flyUpHeld = false; flyDownHeld = false;
-      devFallGraceTimer = 2.5;
-      peakAirY = playerPos.y;
-    }
-    playTone(devCheats.fly ? 720 : 380, 0.08, 'triangle', 0.07);
-    renderDevMenu();
-    updateDevHudBadge();
-  });
-
-  document.getElementById('btn-dev-noclip').addEventListener('click', () => {
-    devCheats.noclip = !devCheats.noclip;
-    playTone(devCheats.noclip ? 760 : 360, 0.08, 'triangle', 0.07);
-    renderDevMenu();
-    updateDevHudBadge();
-  });
-
-  document.getElementById('btn-dev-unlock').addEventListener('click', () => {
-    devCheats.unlockAllLevels = !devCheats.unlockAllLevels;
-    playTone(devCheats.unlockAllLevels ? 820 : 340, 0.08, 'triangle', 0.07);
-    renderDevMenu();
-    updateDevHudBadge();
-    updateMenuSummary();
-  });
-
-  document.getElementById('btn-dev-god').addEventListener('click', () => {
-    devCheats.godMode = !devCheats.godMode;
-    if (devCheats.godMode) hp = getMaxHp();
-    playTone(devCheats.godMode ? 880 : 320, 0.08, 'triangle', 0.07);
-    renderDevMenu();
-    updateDevHudBadge();
-    updatePlayHUD();
-  });
-
-  document.getElementById('btn-dev-go-story').addEventListener('click', () => {
-    const sel = document.getElementById('dev-story-select');
-    const mIdx = clamp(Number(sel ? sel.value : 1) || 1, 1, STORY_MISSIONS.length);
-    startStoryMission(mIdx);
-  });
-
-  document.getElementById('btn-dev-go-arena').addEventListener('click', () => {
-    const inp = document.getElementById('dev-arena-wave');
-    const w = clamp(Number(inp ? inp.value : 1) || 1, 1, 100);
-    devJumpToArenaWave(w);
-  });
-
-  document.getElementById('btn-dev-give-all').addEventListener('click', () => {
-    const allWeps = Object.keys(WEAPONS);
-    saveData.unlockedWeapons = [...allWeps];
-    saveData.empUnlocked = true;
-    storyRuntime.weapons = [...allWeps];
-    storyRuntime.empUnlocked = true;
-    allWeps.forEach(wk => { ammo[wk] = getMagSize(wk); });
-    empCooldown = 0;
-    equipWeapon('laser');
-    updateEmpButtonUI();
-    persistSave(true);
-    playTone(840, 0.12, 'triangle', 0.09);
-    updatePlayHUD();
-  });
-
-  document.getElementById('btn-dev-add-coins').addEventListener('click', () => {
-    saveData.coins = (saveData.coins || 0) + 5000;
-    saveData.bankCoins = (saveData.bankCoins || 0) + 5000;
-    persistSave(true);
-    playTone(920, 0.12, 'triangle', 0.09);
-    updateMenuSummary();
-    updatePlayHUD();
-  });
-
-  document.getElementById('btn-dev-kill-all').addEventListener('click', () => {
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      killEnemy(i, true);
-    }
-    waveEnemiesLeft = 0;
-    playTone(260, 0.14, 'sawtooth', 0.09);
-    updatePlayHUD();
-  });
-
-  document.getElementById('btn-dev-tp-center').addEventListener('click', () => {
-    playerPos.set(0, 2.0, 0);
-    playerVelY = 0;
-    peakAirY = 2.0;
-    devFallGraceTimer = 2.0;
-    hp = getMaxHp();
-    playTone(620, 0.1, 'triangle', 0.08);
-    updatePlayHUD();
-  });
-
-  document.getElementById('btn-dev-lock').addEventListener('click', () => {
-    devCheats.authed = false;
-    devCheats.fly = false;
-    devCheats.noclip = false;
-    devCheats.unlockAllLevels = false;
-    devCheats.godMode = false;
-    devFallGraceTimer = 2.5;
-    updateDevHudBadge();
-    showScreen(devReturnScreen);
-    if (devReturnScreen === 'PLAY') lockPointerPC();
-  });
-
-  document.getElementById('btn-dev-close').addEventListener('click', () => {
-    const dest = (devReturnScreen === 'SETTINGS') ? 'PLAY' : devReturnScreen;
-    showScreen(dest);
-    if (dest === 'PLAY') lockPointerPC();
-  });
-
-  syncDeviceUIMode();
+      syncDeviceUIMode();
       if (state === 'PLAY' || state === 'CONTROLS') showScreen(state);
     }
   }, { passive: true });
@@ -10260,9 +10020,250 @@ function initGame() {
     }
   });
 
+  // ===================== МЕНЮ РАЗРАБОТЧИКА (ЧИТ-МЕНЮ) =====================
+  function updateDevHudBadge() {
+    const badge = document.getElementById('dev-hud-badge');
+    const isPlay = (state === 'PLAY');
+    btnJump.classList.toggle('fly-mode', devCheats.fly);
+    btnCrouch.classList.toggle('fly-mode', devCheats.fly);
+    if (!badge) return;
+    const tags = [];
+    if (devCheats.fly) tags.push('🕊️ ПОЛЁТ');
+    if (devCheats.noclip) tags.push('👻 СТЕНЫ');
+    if (devCheats.godMode) tags.push('🛡️ БОГ');
+    if (devCheats.unlockAllLevels) tags.push('🔓 УРОВНИ');
+    const shouldShow = isPlay && (devCheats.authed || tags.length > 0);
+    badge.classList.toggle('show', shouldShow);
+    badge.textContent = tags.length > 0 ? `🛠️ ${tags.join(' • ')}` : '🛠️ DEV';
+  }
+
+  function populateDevStorySelect() {
+    const sel = document.getElementById('dev-story-select');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '';
+    STORY_MISSIONS.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = String(m.index);
+      opt.textContent = `Гл.${m.chapter} • ${m.code}: ${m.title}`;
+      sel.appendChild(opt);
+    });
+    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    else sel.value = String(storyRuntime.missionIndex || 1);
+  }
+
+  function renderDevMenu() {
+    populateDevStorySelect();
+    const waveInp = document.getElementById('dev-arena-wave');
+    if (waveInp) waveInp.value = String(Math.max(1, wave || 1));
+
+    const bindToggleUI = (btnId, cardId, val) => {
+      const b = document.getElementById(btnId);
+      const c = document.getElementById(cardId);
+      if (b) { b.textContent = val ? 'ВКЛ' : 'ВЫКЛ'; b.classList.toggle('on', val); }
+      if (c) c.classList.toggle('on', val);
+    };
+    bindToggleUI('btn-dev-fly', 'dev-card-fly', devCheats.fly);
+    bindToggleUI('btn-dev-noclip', 'dev-card-noclip', devCheats.noclip);
+    bindToggleUI('btn-dev-unlock', 'dev-card-unlock', devCheats.unlockAllLevels);
+    bindToggleUI('btn-dev-god', 'dev-card-god', devCheats.godMode);
+  }
+
+  function openDevMenuEntry(fromScreen) {
+    devReturnScreen = fromScreen || 'MENU';
+    if (devCheats.authed) {
+      showScreen('DEV');
+    } else {
+      showScreen('DEV_AUTH');
+    }
+  }
+
+  function submitDevPassword() {
+    const inp = document.getElementById('dev-pass-input');
+    const err = document.getElementById('dev-pass-err');
+    const val = (inp ? inp.value : '').trim();
+    if (val === DEV_PASS) {
+      devCheats.authed = true;
+      if (inp) inp.value = '';
+      if (err) err.textContent = '';
+      playTone(660, 0.09, 'triangle', 0.09);
+      setTimeout(() => playTone(990, 0.14, 'triangle', 0.09), 85);
+      showScreen('DEV');
+    } else {
+      if (err) err.textContent = '❌ Неверный пароль!';
+      playTone(160, 0.16, 'sawtooth', 0.09);
+      vibrate([40, 30, 40]);
+      if (inp) { inp.value = ''; inp.focus(); }
+    }
+  }
+
+  function devJumpToArenaWave(targetWave) {
+    const w = clamp(Math.round(Number(targetWave) || 1), 1, 100);
+    enterFullscreenAndLandscape();
+    gameMode = 'ARENA';
+    storyRuntime.active = false;
+    clearStoryWorldObjects();
+    buildArenaMap();
+    pickups.forEach(p => scene.remove(p.mesh)); pickups.length = 0;
+    particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
+    tracers.forEach(t => scene.remove(t.line)); tracers.length = 0;
+
+    wave = w;
+    saveData.currentWave = w;
+    if (w > saveData.bestWave) saveData.bestWave = w;
+    diedByPoison = false; diedByBomb = false; diedByFall = false;
+    camShake = 0; recoilAmt = 0;
+    inBaseMode = false;
+    roundStarted = true;
+    if (baseGateBarrier) baseGateBarrier.visible = true;
+
+    playerPos.set(0, 0, 36);
+    playerVelY = 0;
+    isGrounded = true;
+    peakAirY = 0;
+    setCrouch(false);
+    currentEyeHeight = EYE_HEIGHT;
+    camYaw = 0; camPitch = 0; targetYaw = 0; targetPitch = 0;
+
+    hp = getMaxHp();
+    Object.keys(WEAPONS).forEach(wk => { ammo[wk] = getMagSize(wk); });
+    equipWeapon(saveData.selectedWeapon || 'rifle');
+    updateEmpButtonUI();
+    setupRoundEntities(w);
+    updatePlayerFlowField();
+    showScreen('PLAY');
+    announceWave(w);
+    updatePlayHUD();
+    lockPointerPC();
+  }
+
+  document.getElementById('btn-dev-menu-main').addEventListener('click', () => openDevMenuEntry('MENU'));
+  document.getElementById('btn-dev-menu-pause').addEventListener('click', () => openDevMenuEntry('SETTINGS'));
+  document.getElementById('dev-hud-badge').addEventListener('click', () => {
+    resetRightFirePad(); resetLeftJoystick(); aimTouchId = null;
+    openDevMenuEntry('PLAY');
+  });
+
+  document.getElementById('btn-dev-auth-cancel').addEventListener('click', () => showScreen(devReturnScreen));
+  document.getElementById('btn-dev-auth-submit').addEventListener('click', submitDevPassword);
+  document.getElementById('dev-pass-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); submitDevPassword(); }
+    if (e.key === 'Escape') { e.preventDefault(); showScreen(devReturnScreen); }
+  });
+
+  document.getElementById('btn-dev-fly').addEventListener('click', () => {
+    devCheats.fly = !devCheats.fly;
+    if (!devCheats.fly) {
+      flyUpHeld = false; flyDownHeld = false;
+      devFallGraceTimer = 2.5;
+      peakAirY = playerPos.y;
+    }
+    playTone(devCheats.fly ? 720 : 380, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+  });
+
+  document.getElementById('btn-dev-noclip').addEventListener('click', () => {
+    devCheats.noclip = !devCheats.noclip;
+    playTone(devCheats.noclip ? 760 : 360, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+  });
+
+  document.getElementById('btn-dev-unlock').addEventListener('click', () => {
+    devCheats.unlockAllLevels = !devCheats.unlockAllLevels;
+    playTone(devCheats.unlockAllLevels ? 820 : 340, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+    updateMenuSummary();
+  });
+
+  document.getElementById('btn-dev-god').addEventListener('click', () => {
+    devCheats.godMode = !devCheats.godMode;
+    if (devCheats.godMode) hp = getMaxHp();
+    playTone(devCheats.godMode ? 880 : 320, 0.08, 'triangle', 0.07);
+    renderDevMenu();
+    updateDevHudBadge();
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-go-story').addEventListener('click', () => {
+    const sel = document.getElementById('dev-story-select');
+    const mIdx = clamp(Number(sel ? sel.value : 1) || 1, 1, STORY_MISSIONS.length);
+    startStoryMission(mIdx);
+  });
+
+  document.getElementById('btn-dev-go-arena').addEventListener('click', () => {
+    const inp = document.getElementById('dev-arena-wave');
+    const w = clamp(Number(inp ? inp.value : 1) || 1, 1, 100);
+    devJumpToArenaWave(w);
+  });
+
+  document.getElementById('btn-dev-give-all').addEventListener('click', () => {
+    const allWeps = Object.keys(WEAPONS);
+    saveData.unlockedWeapons = [...allWeps];
+    saveData.empUnlocked = true;
+    storyRuntime.weapons = [...allWeps];
+    storyRuntime.empUnlocked = true;
+    allWeps.forEach(wk => { ammo[wk] = getMagSize(wk); });
+    empCooldown = 0;
+    equipWeapon('laser');
+    updateEmpButtonUI();
+    persistSave(true);
+    playTone(840, 0.12, 'triangle', 0.09);
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-add-coins').addEventListener('click', () => {
+    saveData.coins = (saveData.coins || 0) + 5000;
+    saveData.bankCoins = (saveData.bankCoins || 0) + 5000;
+    persistSave(true);
+    playTone(920, 0.12, 'triangle', 0.09);
+    updateMenuSummary();
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-kill-all').addEventListener('click', () => {
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      killEnemy(i, true);
+    }
+    waveEnemiesLeft = 0;
+    playTone(260, 0.14, 'sawtooth', 0.09);
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-tp-center').addEventListener('click', () => {
+    playerPos.set(0, 2.0, 0);
+    playerVelY = 0;
+    peakAirY = 2.0;
+    devFallGraceTimer = 2.0;
+    hp = getMaxHp();
+    playTone(620, 0.1, 'triangle', 0.08);
+    updatePlayHUD();
+  });
+
+  document.getElementById('btn-dev-lock').addEventListener('click', () => {
+    devCheats.authed = false;
+    devCheats.fly = false;
+    devCheats.noclip = false;
+    devCheats.unlockAllLevels = false;
+    devCheats.godMode = false;
+    devFallGraceTimer = 2.5;
+    updateDevHudBadge();
+    showScreen(devReturnScreen);
+    if (devReturnScreen === 'PLAY') lockPointerPC();
+  });
+
+  document.getElementById('btn-dev-close').addEventListener('click', () => {
+    const dest = (devReturnScreen === 'SETTINGS') ? 'PLAY' : devReturnScreen;
+    showScreen(dest);
+    if (dest === 'PLAY') lockPointerPC();
+  });
+
   syncDeviceUIMode();
   applyControlsLayout();
   updateEmpButtonUI();
+  updateDevHudBadge();
   updateMenuSummary();
 }
 </script>
