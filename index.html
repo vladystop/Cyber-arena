@@ -1171,6 +1171,178 @@
     padding: 7px 10px;
   }
   body.pc-mode #pc-controls-help { display: block; }
+
+  /* ===================== СЮЖЕТНАЯ КАМПАНИЯ (5 ГЛАВ x 3 МИССИИ) ===================== */
+  .story-chapter-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+  .story-chap-btn {
+    padding: 7px 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .story-chap-btn.active {
+    background: rgba(0, 229, 255, 0.2);
+    border-color: var(--cyan);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.28);
+  }
+  .story-chap-btn.locked {
+    opacity: 0.45;
+  }
+  .story-chap-banner {
+    width: 100%;
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.12), rgba(213, 0, 249, 0.10));
+    border: 1px solid rgba(0, 229, 255, 0.32);
+    border-radius: 12px;
+    padding: 8px 11px;
+    text-align: left;
+  }
+  .story-chap-title { font-size: 13px; font-weight: 900; color: #00E5FF; }
+  .story-chap-desc  { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+  .story-missions-list {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .story-mission-card {
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 13px;
+    padding: 9px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+  }
+  .story-mission-card.completed {
+    border-color: rgba(0, 230, 118, 0.42);
+    background: rgba(0, 230, 118, 0.07);
+  }
+  .story-mission-card.locked {
+    opacity: 0.52;
+  }
+  .story-m-info { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+  .story-m-title { font-size: 12.5px; font-weight: 900; color: #fff; }
+  .story-m-obj   { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+  .story-m-loot  { font-size: 10px; font-weight: 800; color: #FFD740; }
+  .story-play-btn {
+    padding: 9px 13px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #00E5FF, #0091EA);
+    color: #05131E;
+    font-size: 11.5px;
+    font-weight: 900;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(0, 229, 255, 0.35);
+  }
+  .story-play-btn:active { transform: scale(0.95); }
+  .story-play-btn:disabled {
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.35);
+    box-shadow: none;
+    cursor: default;
+  }
+  .story-play-btn.replay {
+    background: rgba(0, 230, 118, 0.22);
+    border: 1px solid #00E676;
+    color: #69F0AE;
+    box-shadow: none;
+  }
+
+  /* HUD плашка задачи миссии и радиоперехвата */
+  #story-objective-pill {
+    position: fixed;
+    left: 50%;
+    top: max(10px, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    z-index: 16;
+    pointer-events: none;
+    background: rgba(10, 16, 30, 0.88);
+    border: 1.5px solid rgba(0, 229, 255, 0.55);
+    color: #E0F7FA;
+    font-size: 11.5px;
+    font-weight: 900;
+    padding: 5px 14px;
+    border-radius: 999px;
+    display: none;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+    max-width: 82vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #story-objective-pill.show { display: block; }
+
+  #story-radio-box {
+    position: fixed;
+    left: 50%;
+    top: max(46px, calc(env(safe-area-inset-top) + 38px));
+    transform: translateX(-50%);
+    z-index: 19;
+    pointer-events: none;
+    width: min(460px, 88vw);
+    background: rgba(8, 13, 24, 0.93);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid #00E5FF;
+    border-radius: 14px;
+    padding: 8px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+  }
+  #story-radio-box.show { display: flex; }
+  .radio-speaker {
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .radio-text {
+    font-size: 12px;
+    font-weight: 700;
+    color: #F1F8FF;
+    line-height: 1.35;
+  }
+
+  #story-loot-banner {
+    position: fixed;
+    left: 50%;
+    top: 24%;
+    transform: translate(-50%, -50%);
+    z-index: 26;
+    pointer-events: none;
+    background: rgba(10, 18, 32, 0.94);
+    border: 2px solid #00E5FF;
+    color: #00E5FF;
+    font-size: 13.5px;
+    font-weight: 900;
+    padding: 8px 16px;
+    border-radius: 14px;
+    box-shadow: 0 0 26px rgba(0, 229, 255, 0.55);
+    opacity: 0;
+    transition: opacity 0.22s ease;
+    text-align: center;
+    max-width: 90vw;
+  }
+  #story-loot-banner.show { opacity: 1; }
+
 </style>
 </head>
 <body>
@@ -1255,6 +1427,14 @@
 </div>
 <div id="hitmarker"></div>
 <div id="wave-banner">РАУНД 1</div>
+
+<div id="story-objective-pill">🎯 Задача: ...</div>
+<div id="story-radio-box">
+  <div class="radio-speaker" id="radio-speaker" style="color:#00E5FF;">📡 СВЯЗНОЙ «ВЕКТОР-7»</div>
+  <div class="radio-text" id="radio-text">Связь установлена...</div>
+</div>
+<div id="story-loot-banner">📦 ПОДОБРАНО СНАРЯЖЕНИЕ!</div>
+
 <div id="rare-drop-banner">🔥 ВЫБИТА РЕДКАЯ БРОНЯ!</div>
 
 <div class="ui-layer">
@@ -1297,6 +1477,7 @@
         <button class="secondary-btn" id="btn-open-shop">⚡ ПРОКАЧКА</button>
         <button class="primary-btn" id="btn-start" disabled>ИГРАТЬ</button>
       </div>
+      <button class="secondary-btn" id="btn-open-story" style="border-color:#FFD740; background:rgba(255,215,64,0.14); color:#FFD740; font-weight:900;">📖 СЮЖЕТНАЯ КАМПАНИЯ (5 ГЛАВ • 15 МИССИЙ)</button>
       <button class="ghost-btn" id="btn-reset-save">Сбросить прогресс</button>
     </div>
   </section>
@@ -1453,6 +1634,53 @@
     </div>
   </section>
 
+  
+  <!-- СЮЖЕТНАЯ КАМПАНИЯ (ВЫБОР ГЛАВЫ И МИССИИ) -->
+  <section id="screen-story" class="screen modal-screen">
+    <div class="modal-card" style="width:min(640px, 96vw);">
+      <div class="shop-header">
+        <h1 style="font-size:18px; color:#FFD740;">📖 ПРОТОКОЛ: ЗАТМЕНИЕ</h1>
+        <span id="story-progress-badge" style="font-size:11.5px; color:#00E5FF; font-weight:900;">Пройдено: 0 / 15</span>
+      </div>
+      <p class="subtitle" style="font-size:11px;">Старт без оружия и брони — всё снаряжение находишь по ходу миссий. В середине 4-й главы ждёт супер-сет брони (случайный из 2 легендарных)!</p>
+
+      <div class="story-chapter-tabs" id="story-chapter-tabs"></div>
+      <div class="story-chap-banner" id="story-chap-banner"></div>
+      <div class="story-missions-list" id="story-missions-list"></div>
+
+      <div class="btn-row-modal" style="margin-top:4px;">
+        <button class="secondary-btn" id="btn-story-back">🏠 В МЕНЮ</button>
+        <button class="ghost-btn" id="btn-story-reset" style="font-size:11px;">Сбросить прогресс сюжета</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ИТОГ СЮЖЕТНОЙ МИССИИ -->
+  <section id="screen-story-win" class="screen modal-screen">
+    <div class="modal-card" style="width:min(480px, 94vw);">
+      <h1 id="story-win-title" style="color:#00E676;">✅ МИССИЯ ВЫПОЛНЕНА!</h1>
+      <p class="subtitle" id="story-win-desc">Сектор зачищен, данные переданы связному.</p>
+      <div class="summary-row">
+        <div class="sum-box">
+          <span class="sum-lbl">Миссия</span>
+          <span class="sum-val" id="story-win-code" style="color:#00E5FF;">1.1</span>
+        </div>
+        <div class="sum-box">
+          <span class="sum-lbl">Убито врагов</span>
+          <span class="sum-val" id="story-win-kills" style="color:#FF8A80;">0</span>
+        </div>
+        <div class="sum-box">
+          <span class="sum-lbl">Награда в банк</span>
+          <span class="sum-val" id="story-win-reward" style="color:#69F0AE;">+100 🏦</span>
+        </div>
+      </div>
+      <div class="btn-row-modal" style="margin-top:4px;">
+        <button class="secondary-btn" id="btn-story-win-list">📋 К МИССИЯМ</button>
+        <button class="primary-btn" id="btn-story-next">▶ СЛЕДУЮЩАЯ МИССИЯ</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ПОРАЖЕНИЕ -->
   <section id="screen-over" class="screen modal-screen">
     <div class="modal-card">
@@ -1538,6 +1766,15 @@ function initGame() {
     invSlots: 1,
     inventory: [],
     equipment: { helmet: null, chest: null, legs: null, boots: null, mod1: null, mod2: null },
+    storyProgress: {
+      unlockedMission: 1, // 1..15 (1 = 1.1, ..., 15 = 5.3)
+      completedMissions: [],
+      weapons: [],
+      selectedWeapon: null,
+      empUnlocked: false,
+      armorSetId: 0,
+      ch4SuperSetId: 0 // 5 или 6 (выпадает рандомно в миссии 4.2)
+    },
     controls: JSON.parse(JSON.stringify(DEFAULT_CONTROLS))
   };
 
@@ -1588,6 +1825,15 @@ function initGame() {
           boots:  (p.equipment && p.equipment.boots)  || null,
           mod1:   (p.equipment && p.equipment.mod1)   || null,
           mod2:   (p.equipment && p.equipment.mod2)   || null
+        },
+        storyProgress: {
+          unlockedMission: Math.max(1, Math.min(15, Number(p.storyProgress && p.storyProgress.unlockedMission) || 1)),
+          completedMissions: Array.isArray(p.storyProgress && p.storyProgress.completedMissions) ? p.storyProgress.completedMissions : [],
+          weapons: Array.isArray(p.storyProgress && p.storyProgress.weapons) ? p.storyProgress.weapons : [],
+          selectedWeapon: (p.storyProgress && p.storyProgress.selectedWeapon) || null,
+          empUnlocked: Boolean(p.storyProgress && p.storyProgress.empUnlocked),
+          armorSetId: Number(p.storyProgress && p.storyProgress.armorSetId) || 0,
+          ch4SuperSetId: Number(p.storyProgress && p.storyProgress.ch4SuperSetId) || 0
         },
         controls: {
           sens: Number(c.sens) >= 0.4 && Number(c.sens) <= 2.5 ? Number(c.sens) : DEFAULT_CONTROLS.sens,
@@ -1795,8 +2041,41 @@ function initGame() {
     };
   }
 
+  let gameMode = 'ARENA'; // 'ARENA' | 'STORY'
+  let storyRuntime = {
+    active: false,
+    missionIndex: 1, // 1..15
+    weapons: [],
+    selectedWeapon: null,
+    empUnlocked: false,
+    equipment: { helmet: null, chest: null, legs: null, boots: null, mod1: null, mod2: null },
+    objectivesTotal: 0,
+    objectivesDone: 0,
+    holdTimer: 0,
+    holdRequired: 0,
+    craterOpened: false,
+    completed: false
+  };
+
+  function getActiveEquipment() {
+    return (gameMode === 'STORY') ? storyRuntime.equipment : (saveData.equipment || {});
+  }
+  function getActiveUnlockedWeapons() {
+    return (gameMode === 'STORY') ? storyRuntime.weapons : saveData.unlockedWeapons;
+  }
+  function isActiveEmpUnlocked() {
+    return (gameMode === 'STORY') ? storyRuntime.empUnlocked : saveData.empUnlocked;
+  }
+  function getActiveUpgradeLevel(key) {
+    if (gameMode === 'STORY') {
+      const m = storyRuntime.missionIndex || 1;
+      return Math.min(5, 1 + Math.floor((m - 1) / 3));
+    }
+    return saveData.upgrades[key] || 1;
+  }
+
   function getArmorTotals() {
-    const eq = saveData.equipment || {};
+    const eq = getActiveEquipment();
     let hpBonus = 0, defBonus = 0;
     const setCounts = {};
     ['helmet', 'chest', 'legs', 'boots'].forEach(k => {
@@ -1818,11 +2097,11 @@ function initGame() {
   }
 
   const getUpgradeCost = (m, lvl) => m.baseCost + (lvl - 1) * m.step;
-  const getMaxHp = () => 100 + (saveData.upgrades.maxHp - 1) * 20 + getArmorTotals().hpBonus;
-  const getDamageMult = () => (1 + (saveData.upgrades.damage - 1) * 0.12) * (getArmorTotals().fullSet5 ? 1.18 : 1.0);
-  const getFireRateMult = () => Math.pow(0.935, saveData.upgrades.fireRate - 1);
-  const getMoveSpeed = () => 6.8 * (1 + (saveData.upgrades.speed - 1) * 0.06) * (getArmorTotals().fullSet6 ? 1.20 : 1.0);
-  const getMagSize = (key) => Math.round(WEAPONS[key].magSize * (1 + ((saveData.upgrades.mag || 1) - 1) * 0.15));
+  const getMaxHp = () => 100 + (getActiveUpgradeLevel('maxHp') - 1) * 20 + getArmorTotals().hpBonus;
+  const getDamageMult = () => (1 + (getActiveUpgradeLevel('damage') - 1) * 0.12) * (getArmorTotals().fullSet5 ? 1.18 : 1.0);
+  const getFireRateMult = () => Math.pow(0.935, getActiveUpgradeLevel('fireRate') - 1);
+  const getMoveSpeed = () => 6.8 * (1 + (getActiveUpgradeLevel('speed') - 1) * 0.06) * (getArmorTotals().fullSet6 ? 1.20 : 1.0);
+  const getMagSize = (key) => Math.round(WEAPONS[key].magSize * (1 + ((getActiveUpgradeLevel('mag') || 1) - 1) * 0.15));
   const getEnemyHpScale = (w) => 1 + (w - 1) * 0.22 + Math.pow(Math.max(0, w - 3), 1.35) * 0.08;
   const getEnemyDmgScale = (w) => 1 + (w - 1) * 0.11;
 
@@ -2017,9 +2296,23 @@ function initGame() {
     return mesh;
   }
 
+  const arenaDecoMeshes = [];
+  let activeMapId = -1; // 0 = Arena, 1..5 = Story Chapters 1..5
+
   function addDecoBox(x, y, z, w, h, d, mat) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z); scene.add(m);
+    arenaDecoMeshes.push(m);
+    return m;
+  }
+
+  function clearAllWorldGeometry() {
+    worldMeshes.forEach(m => scene.remove(m));
+    worldMeshes.length = 0;
+    arenaDecoMeshes.forEach(m => scene.remove(m));
+    arenaDecoMeshes.length = 0;
+    solidAABBs.length = 0;
+    walkSurfaces.length = 0;
   }
 
   function addRamp(minX, maxX, minZ, maxZ, axis, startVal, endVal, startY, endY, mat) {
@@ -2038,6 +2331,25 @@ function initGame() {
     else mesh.rotation.x = (endVal > startVal) ? -angle : angle;
     scene.add(mesh); worldMeshes.push(mesh);
   }
+
+  const defaultTowers = [
+    { cx: -41, cz: -38, accent: neonCyanMat },
+    { cx:  41, cz:  34, accent: neonPinkMat }
+  ];
+  let TOWERS = [...defaultTowers];
+  let baseGateBarrier = null;
+
+  function buildArenaMap() {
+    if (activeMapId === 0 && worldMeshes.length > 0) return;
+    clearAllWorldGeometry();
+    activeMapId = 0;
+    TOWERS = [...defaultTowers];
+    scene.background = new THREE.Color(0x0b1020);
+    scene.fog = new THREE.Fog(0x0b1020, 38, 125);
+    hemi.color.setHex(0x90caf9);
+    hemi.groundColor.setHex(0x1a1e2e);
+    dirLight.color.setHex(0xfff4e0);
+    baseLight.visible = true;
 
   // 1. Земля 120×120 (с вырезами под спуски в подземку и зелёной зоной базы)
   addSolidBox(-60, -3.2, -0.3, 0, -60, 60, groundMat, true);
@@ -2067,13 +2379,13 @@ function initGame() {
   // Неоновый порог выхода (z = 48)
   addDecoBox(0, 0.05, 47.95, 5.1, 0.04, 0.22, neonGreenMat);
   // Энергетический барьер в дверном проёме базы (закрывается сразу после выхода в бой)
-  const baseGateBarrier = new THREE.Mesh(
+  baseGateBarrier = new THREE.Mesh(
     new THREE.PlaneGeometry(5.2, 3.1),
     new THREE.MeshBasicMaterial({ color: 0xff3d57, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
   );
   baseGateBarrier.position.set(0, 1.55, 47.85);
   baseGateBarrier.visible = false;
-  scene.add(baseGateBarrier);
+  scene.add(baseGateBarrier); arenaDecoMeshes.push(baseGateBarrier);
 
   [-3.35, 3.35].forEach(gx => {
     addSolidBox(gx - 0.15, gx + 0.15, 0, 1.0, -26, -16, bldgTrimMat);
@@ -2196,10 +2508,7 @@ function initGame() {
   ].forEach(([x1, x2, y1, y2, z1, z2]) => addSolidBox(x1, x2, y1, y2, z1, z2, coverMat));
 
   // 7. Две высокие снайперские башни (высота 10.8 м), на которые можно забраться по спиральным пандусам!
-  const TOWERS = [
-    { cx: -41, cz: -38, accent: neonCyanMat },
-    { cx:  41, cz:  34, accent: neonPinkMat }
-  ];
+
 
   function buildClimbableTower(cx, cz, accentMat) {
     // Центральная колонна башни (6×6, высота 10.45)
@@ -2241,6 +2550,12 @@ function initGame() {
   }
 
   TOWERS.forEach(t => buildClimbableTower(t.cx, t.cz, t.accent));
+    bakeGroundNavGrid();
+    computeFlowField(centerFlowDist, [{ x: 0, z: 0 }, { x: 0, z: 4 }, { x: 0, z: -4 }], false);
+  }
+
+  buildArenaMap();
+
 
   // ===================== 3D ФИЗИКА И КОЛЛИЗИИ =====================
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -2468,6 +2783,7 @@ function initGame() {
   const cellToWorld = c => -60 + (c + 0.5) * CELL;
 
   function isPointInTunnelPit(wx, wz) {
+    if (activeMapId !== 0) return false;
     return Math.abs(wx) <= 3.5 && ((wz >= -26.4 && wz <= -15.6) || (wz >= 15.6 && wz <= 26.4));
   }
 
@@ -2479,7 +2795,7 @@ function initGame() {
     return false;
   }
 
-  (function bakeGroundNavGrid() {
+  function bakeGroundNavGrid() {
     for (let gz = 0; gz < GRID_N; gz++) {
       for (let gx = 0; gx < GRID_N; gx++) {
         const wx = cellToWorld(gx), wz = cellToWorld(gz);
@@ -2491,10 +2807,10 @@ function initGame() {
               wz >= b.minZ - 0.42 && wz <= b.maxZ + 0.42) { blocked = true; break; }
         }
         gridBlocked[gx + gz * GRID_N] = blocked ? 1 : 0;
-        gridPit[gx + gz * GRID_N] = isPointInTunnelPit(wx, wz) ? 1 : 0;
+        gridPit[gx + gz * GRID_N] = (activeMapId === 0 && isPointInTunnelPit(wx, wz)) ? 1 : 0;
       }
     }
-  })();
+  }
 
   const DIRS8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 
@@ -3504,9 +3820,25 @@ function initGame() {
   }
 
   function equipWeapon(key) {
-    if (!saveData.unlockedWeapons.includes(key)) return;
-    curWeaponKey = key; saveData.selectedWeapon = key; isReloading = false;
+    if (!key || !WEAPONS[key]) {
+      curWeaponKey = null;
+      isReloading = false;
+      setSniperZoom(false);
+      gunGroup.visible = false;
+      const bz = document.getElementById('btn-zoom');
+      if (bz) bz.style.display = 'none';
+      btnWeapon.textContent = '✊ БЕЗ ОРУЖИЯ';
+      updatePlayHUD();
+      return;
+    }
+    const allowed = getActiveUnlockedWeapons();
+    if (!allowed.includes(key)) return;
+    curWeaponKey = key;
+    if (gameMode === 'STORY') storyRuntime.selectedWeapon = key;
+    else saveData.selectedWeapon = key;
+    isReloading = false;
     setSniperZoom(false);
+    gunGroup.visible = true;
     gunAccentMat.color.setHex(WEAPONS[key].color);
     gunScope.visible = (key === 'sniper');
     gunLaserCoils.visible = (key === 'laser');
@@ -3518,6 +3850,7 @@ function initGame() {
   }
 
   function startReload() {
+    if (!curWeaponKey || !WEAPONS[curWeaponKey]) return;
     const maxMag = getMagSize(curWeaponKey);
     if (isReloading || ammo[curWeaponKey] >= maxMag) return;
     isReloading = true; reloadTimer = WEAPONS[curWeaponKey].reloadTime;
@@ -3526,6 +3859,13 @@ function initGame() {
 
   function shoot() {
     if (state !== 'PLAY' || isReloading || fireCooldown > 0) return;
+    if (!curWeaponKey || !WEAPONS[curWeaponKey]) {
+      // Игрок ещё не нашёл оружие
+      fireCooldown = 0.35;
+      playTone(150, 0.06, 'sine', 0.05);
+      showStoryLootBanner('⚠️ Нет оружия! Найди оружейную капсулу на локации!', '#FFD740');
+      return;
+    }
     const w = WEAPONS[curWeaponKey];
     if (ammo[curWeaponKey] <= 0) { startReload(); return; }
 
@@ -3659,7 +3999,7 @@ function initGame() {
 
   const empWaves = [];
   function triggerEmpStun() {
-    if (state !== 'PLAY' || inBaseMode || !saveData.empUnlocked || empCooldown > 0) return;
+    if (state !== 'PLAY' || inBaseMode || !isActiveEmpUnlocked() || empCooldown > 0) return;
     empCooldown = EMP_COOLDOWN_MAX;
 
     // Визуальная синяя ЭМИ-волна вокруг игрока
@@ -3706,8 +4046,9 @@ function initGame() {
   function updateEmpButtonUI() {
     const btnEmp = document.getElementById('btn-emp');
     if (!btnEmp) return;
-    btnEmp.style.display = saveData.empUnlocked ? 'flex' : 'none';
-    if (!saveData.empUnlocked) return;
+    const empAvail = isActiveEmpUnlocked();
+    btnEmp.style.display = empAvail ? 'flex' : 'none';
+    if (!empAvail) return;
     if (empCooldown > 0) {
       btnEmp.classList.add('cooling');
       btnEmp.textContent = `${Math.ceil(empCooldown)}с`;
@@ -3864,7 +4205,30 @@ function initGame() {
   window.addEventListener('touchstart', () => {
     if (!isMobileUI) {
       isMobileUI = true;
-      syncDeviceUIMode();
+    
+  document.getElementById('btn-open-story').addEventListener('click', () => {
+    selectedStoryChapterTab = Math.min(5, Math.floor(((saveData.storyProgress.unlockedMission || 1) - 1) / 3) + 1);
+    showScreen('STORY');
+  });
+  document.getElementById('btn-story-back').addEventListener('click', () => showScreen('MENU'));
+  document.getElementById('btn-story-reset').addEventListener('click', () => {
+    if (confirm('Сбросить прогресс сюжетной кампании и найденное в сюжете снаряжение?')) {
+      saveData.storyProgress = JSON.parse(JSON.stringify(DEFAULT_SAVE.storyProgress));
+      selectedStoryChapterTab = 1;
+      persistSave(true);
+      renderStoryScreen();
+    }
+  });
+  document.getElementById('btn-story-win-list').addEventListener('click', () => {
+    selectedStoryChapterTab = Math.min(5, Math.floor(((saveData.storyProgress.unlockedMission || 1) - 1) / 3) + 1);
+    showScreen('STORY');
+  });
+  document.getElementById('btn-story-next').addEventListener('click', () => {
+    const nextIdx = Math.min(STORY_MISSIONS.length, (storyRuntime.missionIndex || 1) + 1);
+    startStoryMission(nextIdx);
+  });
+
+  syncDeviceUIMode();
       if (state === 'PLAY' || state === 'CONTROLS') showScreen(state);
     }
   }, { passive: true });
@@ -4100,10 +4464,11 @@ function initGame() {
 
   function cycleWeapon() {
     if (state !== 'PLAY') return;
-    const list = saveData.unlockedWeapons;
-    if (list.length <= 1) { playTone(220, 0.08, 'sine', 0.05); return; }
+    const list = getActiveUnlockedWeapons();
+    if (!list || list.length <= 1) { playTone(220, 0.08, 'sine', 0.05); return; }
     equipWeapon(list[(list.indexOf(curWeaponKey) + 1) % list.length]);
-    persistSave(false); playTone(540, 0.07, 'triangle', 0.06);
+    if (gameMode !== 'STORY') persistSave(false);
+    playTone(540, 0.07, 'triangle', 0.06);
   }
 
   btnJump.addEventListener('touchstart', e => { if (state !== 'PLAY') return; e.preventDefault(); e.stopPropagation(); triggerJump(); }, { passive: false });
@@ -4126,6 +4491,8 @@ function initGame() {
   const screens = {
     MENU: document.getElementById('screen-menu'),
     SHOP: document.getElementById('screen-shop'),
+    STORY: document.getElementById('screen-story'),
+    STORY_WIN: document.getElementById('screen-story-win'),
     PLAY: document.getElementById('screen-play'),
     INV: document.getElementById('screen-inv'),
     SETTINGS: document.getElementById('screen-settings'),
@@ -4179,9 +4546,17 @@ function initGame() {
       bossStunBanner.classList.remove('show');
     }
     updatePcLockHint();
-    if (name === 'MENU') updateMenuSummary();
+    if (name === 'MENU') {
+      document.getElementById('story-objective-pill').classList.remove('show');
+      document.getElementById('story-radio-box').classList.remove('show');
+      updateMenuSummary();
+    }
     if (name === 'SHOP') renderShop();
+    if (name === 'STORY') renderStoryScreen();
     if (name === 'INV') renderInventory();
+    if (!activePlay) {
+      document.getElementById('story-objective-pill').classList.remove('show');
+    }
     if (editingControls) applyControlsLayout();
   }
 
@@ -5051,13 +5426,22 @@ function initGame() {
     bar.style.width = `${pct}%`;
     bar.style.backgroundColor = pct < 30 ? '#FF3D57' : (pct < 60 ? '#FFD740' : '#00E676');
 
-    document.getElementById('hud-wave').textContent = `Раунд ${wave}`;
+    if (gameMode === 'STORY') {
+      const mObj = STORY_MISSIONS[storyRuntime.missionIndex - 1];
+      document.getElementById('hud-wave').textContent = mObj ? `Глава ${mObj.chapter} • ${mObj.code}` : 'Сюжет';
+    } else {
+      document.getElementById('hud-wave').textContent = `Раунд ${wave}`;
+    }
     document.getElementById('hud-coins').textContent = `💰 ${saveData.coins}`;
     const hudBankEl = document.getElementById('hud-bank');
     if (hudBankEl) hudBankEl.textContent = `🏦 ${saveData.bankCoins || 0}`;
     document.getElementById('hud-kills').textContent = `💀 ${runKills}`;
-    const maxMag = getMagSize(curWeaponKey);
-    document.getElementById('ammo-text').textContent = isReloading ? '...' : `${ammo[curWeaponKey]}/${maxMag}`;
+    if (!curWeaponKey || !WEAPONS[curWeaponKey]) {
+      document.getElementById('ammo-text').textContent = '0/0';
+    } else {
+      const maxMag = getMagSize(curWeaponKey);
+      document.getElementById('ammo-text').textContent = isReloading ? '...' : `${ammo[curWeaponKey]}/${maxMag}`;
+    }
   }
 
   function announceWave(num) {
@@ -5254,8 +5638,1110 @@ function initGame() {
     return fresh;
   }
 
+
+  // ===================== СЮЖЕТНАЯ КАМПАНИЯ: 5 ГЛАВ × 3 МИССИИ + 5 УНИКАЛЬНЫХ 3D-КАРТ =====================
+  const STORY_CHAPTERS = [
+    {
+      id: 1,
+      title: 'Глава 1: Сектор-0 «Карантинная лаборатория»',
+      desc: 'Холодный бело-голубой комплекс. Выход из криошлюза без оружия, поиск первого снаряжения и прорыв периметра.',
+      mapName: 'Лаборатория Сектор-0'
+    },
+    {
+      id: 2,
+      title: 'Глава 2: Полигон «Нео-Аркадия»',
+      desc: 'Открытый испытательный полигон с двумя снайперскими башнями, эстакадами и ретрансляторами связи.',
+      mapName: 'Полигон Нео-Аркадия'
+    },
+    {
+      id: 3,
+      title: 'Глава 3: Блок «Реакторный цех»',
+      desc: 'Тёмно-оранжевый энергоблок с центральным реактором, мостиками над турбинами и роем боевых дронов.',
+      mapName: 'Реакторный цех'
+    },
+    {
+      id: 4,
+      title: 'Глава 4: Узел «Серверный архив»',
+      desc: 'Лабиринт квантовых серверов. В середине главы (миссия 4.2) спрятан супер-сет брони (случайно: Инферно или Токсин)!',
+      mapName: 'Серверный архив'
+    },
+    {
+      id: 5,
+      title: 'Глава 5: Цитадель «Ядро Оракула»',
+      desc: 'Багрово-фиолетовый командный комплекс. Финальный штурм цитадели и отключение центрального ИИ.',
+      mapName: 'Ядро Оракула'
+    }
+  ];
+
+  // Прогрессия находок по миссиям:
+  // Старт 1.1: вообще без оружия и без брони!
+  // 1.1: находим Автомат + Шлем «Рекрут»
+  // 1.2: находим Торс и Штаны «Рекрут»
+  // 1.3: находим Ботинки «Рекрут» (полный Сет 1)
+  // 2.1: находим Шлем и Торс «Штурмовик» (Сет 2)
+  // 2.2: находим Дробовик + Штаны и Ботинки «Штурмовик» (полный Сет 2)
+  // 2.3: находим ЭМИ-пульс
+  // 3.1: находим Шлем и Торс «Кибер-Страж» (Сет 3)
+  // 3.2: находим Снайперку + Штаны и Ботинки «Кибер-Страж» (полный Сет 3)
+  // 3.3: находим Плазмаган
+  // 4.1: находим Шлем и Торс «Титан» (Сет 4)
+  // 4.2 (СЕРЕДИНА 4 ГЛАВЫ): находим СУПЕР-СЕТ БРОНИ (случайно полный Сет 5 «Инферно» ИЛИ полный Сет 6 «Токсин»)!
+  // 4.3: находим Лазерную пушку
+  // 5.1 - 5.3: финальный штурм в полной экипировке!
+
+  const STORY_MISSIONS = [
+    // ГЛАВА 1
+    {
+      index: 1, chapter: 1, code: '1.1', title: 'Пробуждение в шлюзе',
+      type: 'clear',
+      objText: 'Найдите оружие в капсуле и зачистите лабораторный отсек',
+      lootPreview: 'Находки: 🔫 Автомат, 🪖 Шлем «Рекрут»',
+      rewardBank: 60,
+      spawnPos: { x: 0, y: 0, z: 42 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Приём! Криокапсула вскрыта, но ты безоружен. Беги вперёд к синей капсуле снабжения — там оставлен автомат!' },
+        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Внимание: обнаружен неавторизованный субъект в Секторе-0. Активирован протокол зачистки.' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Отличная работа! Ствол при тебе. Двигаемся дальше к шлюзу изоляции.' },
+      lootCrates: [
+        { kind: 'weapon', weaponId: 'rifle', label: '🔫 Автомат', x: 0, y: 0, z: 26 },
+        { kind: 'armor', setId: 1, slots: ['helmet'], label: '🪖 Шлем «Рекрут»', x: -12, y: 0, z: 6 }
+      ],
+      enemies: [
+        { role: 'melee', x: -8, y: 0, z: 4 },
+        { role: 'melee', x: 8, y: 0, z: 4 },
+        { role: 'melee', x: 0, y: 0, z: -12 },
+        { role: 'shooter', x: 0, y: 0, z: -24 }
+      ]
+    },
+    {
+      index: 2, chapter: 1, code: '1.2', title: 'Взлом изоляции',
+      type: 'terminals',
+      objText: 'Активируйте 2 аварийных терминала и зачистите охрану',
+      lootPreview: 'Находки: 🦺 Торс и 👖 Штаны «Рекрут»',
+      rewardBank: 75,
+      spawnPos: { x: 0, y: 0, z: 42 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Главные гермоворота заблокированы. Подойди к двум жёлтым терминалам в крыльях лаборатории и сними блокировку.' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Шлюз открыт! Впереди главный ангар Сектора-0, там стоит тяжёлый страж.' },
+      lootCrates: [
+        { kind: 'armor', setId: 1, slots: ['chest', 'legs'], label: '🛡️ Броня «Рекрут» (Торс + Штаны)', x: 0, y: 0, z: 8 }
+      ],
+      terminals: [
+        { label: 'Терминал А', x: -24, y: 0, z: -8 },
+        { label: 'Терминал Б', x:  24, y: 0, z: -8 }
+      ],
+      enemies: [
+        { role: 'melee', x: -20, y: 0, z: -4 },
+        { role: 'shooter', x: 20, y: 0, z: -4 },
+        { role: 'melee', x: -10, y: 0, z: -22 },
+        { role: 'shooter', x: 10, y: 0, z: -22 },
+        { role: 'melee', x: 0, y: 0, z: -34 }
+      ]
+    },
+    {
+      index: 3, chapter: 1, code: '1.3', title: 'Прорыв периметра',
+      type: 'clear',
+      objText: 'Уничтожьте стража ангара и прорвитесь на полигон',
+      lootPreview: 'Находки: 🥾 Ботинки «Рекрут» (полный сет 1)',
+      rewardBank: 100,
+      spawnPos: { x: 0, y: 0, z: 42 },
+      radioStart: [
+        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Выход из карантинной зоны запрещён. Боевой модуль «Цербер-1» переведён в режим уничтожения.' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Периметр прорван! Ты вышел на открытый полигон «Нео-Аркадия».' },
+      lootCrates: [
+        { kind: 'armor', setId: 1, slots: ['boots'], label: '🥾 Ботинки «Рекрут»', x: 14, y: 0, z: 18 }
+      ],
+      enemies: [
+        { role: 'boss', x: 0, y: 0, z: -24 },
+        { role: 'melee', x: -14, y: 0, z: -12 },
+        { role: 'melee', x: 14, y: 0, z: -12 },
+        { role: 'shooter', x: -18, y: 0, z: -28 },
+        { role: 'shooter', x: 18, y: 0, z: -28 }
+      ]
+    },
+
+    // ГЛАВА 2
+    {
+      index: 4, chapter: 2, code: '2.1', title: 'Перехват связи',
+      type: 'terminals',
+      objText: 'Перехватите 3 ретранслятора на полигоне',
+      lootPreview: 'Находки: 🪖 Шлем и 🦺 Торс «Штурмовик» (Сет 2)',
+      rewardBank: 115,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'На полигоне работают 3 ретранслятора «Оракула». Перехвати их, но берегись снайперов на вышках!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Сигнал перехвачен! Я засёк оружейный контейнер в центре полигона.' },
+      lootCrates: [
+        { kind: 'armor', setId: 2, slots: ['helmet', 'chest'], label: '🛡️ Броня «Штурмовик» (Шлем + Торс)', x: -16, y: 0, z: 16 }
+      ],
+      terminals: [
+        { label: 'Ретранслятор 1', x: -28, y: 0, z: 10 },
+        { label: 'Ретранслятор 2', x:  28, y: 0, z: 10 },
+        { label: 'Ретранслятор 3', x:   0, y: 0, z: -32 }
+      ],
+      enemies: [
+        { role: 'sniper', x: -34, y: 10.8, z: -30 },
+        { role: 'ninja', x: -16, y: 0, z: 0 },
+        { role: 'ninja', x: 16, y: 0, z: 0 },
+        { role: 'shooter', x: -14, y: 0, z: -24 },
+        { role: 'shooter', x: 14, y: 0, z: -24 },
+        { role: 'melee', x: 0, y: 0, z: -18 }
+      ]
+    },
+    {
+      index: 5, chapter: 2, code: '2.2', title: 'Оружейный склад',
+      type: 'clear',
+      objText: 'Заберите дробовик из капсулы и зачистите полигон',
+      lootPreview: 'Находки: 💥 Дробовик, 👖 Штаны и 🥾 Ботинки «Штурмовик»',
+      rewardBank: 130,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'В центральном бункере лежит мощный дробовик — идеально против ниндзя в ближнем бою!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Арсенал пополнен. Осталось зачистить высоты полигона перед входом в реакторный блок.' },
+      lootCrates: [
+        { kind: 'weapon', weaponId: 'shotgun', label: '💥 Дробовик', x: 0, y: 0, z: 12 },
+        { kind: 'armor', setId: 2, slots: ['legs', 'boots'], label: '🛡️ Броня «Штурмовик» (Штаны + Ботинки)', x: 20, y: 0, z: -10 }
+      ],
+      enemies: [
+        { role: 'ninja', x: -12, y: 0, z: 4 },
+        { role: 'ninja', x: 12, y: 0, z: 4 },
+        { role: 'heavy', x: 0, y: 0, z: -14 },
+        { role: 'drone', x: -18, y: 3.2, z: -16 },
+        { role: 'drone', x: 18, y: 3.2, z: -16 },
+        { role: 'shooter', x: -22, y: 0, z: -28 },
+        { role: 'shooter', x: 22, y: 0, z: -28 }
+      ]
+    },
+    {
+      index: 6, chapter: 2, code: '2.3', title: 'Господство высоты',
+      type: 'clear',
+      objText: 'Зачистите снайперские вышки и разгромите ударный отряд',
+      lootPreview: 'Находки: ⚡ Модуль ЭМИ-пульса',
+      rewardBank: 160,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Сопротивление превышает расчётные показатели. Направляю штурмовую группу и снайперов на башни.' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Полигон зачищен! Спускаемся в индустриальный блок — Реакторный цех.' },
+      lootCrates: [
+        { kind: 'emp', label: '⚡ Модуль ЭМИ-пульса', x: 0, y: 0, z: 18 }
+      ],
+      enemies: [
+        { role: 'sniper', x: -34, y: 10.8, z: -30 },
+        { role: 'sniper', x: 34, y: 10.8, z: 26 },
+        { role: 'heavy', x: -12, y: 0, z: -12 },
+        { role: 'heavy', x: 12, y: 0, z: -12 },
+        { role: 'ninja', x: -20, y: 0, z: -24 },
+        { role: 'ninja', x: 20, y: 0, z: -24 },
+        { role: 'drone', x: 0, y: 3.5, z: -20 },
+        { role: 'shooter', x: 0, y: 3.6, z: 0 }
+      ]
+    },
+
+    // ГЛАВА 3
+    {
+      index: 7, chapter: 3, code: '3.1', title: 'Перегрев контура',
+      type: 'terminals',
+      objText: 'Отключите 3 клапана охлаждения реактора',
+      lootPreview: 'Находки: 🪖 Шлем и 🦺 Торс «Кибер-Страж» (Сет 3)',
+      rewardBank: 180,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: '«Оракул» разгоняет реактор до взрыва! Отключи 3 клапана охлаждения по периметру энергоблока!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Температура стабилизирована! Но в цех стягиваются воздушные дроны.' },
+      lootCrates: [
+        { kind: 'armor', setId: 3, slots: ['helmet', 'chest'], label: '🛡️ Броня «Кибер-Страж» (Шлем + Торс)', x: -20, y: 0, z: 20 }
+      ],
+      terminals: [
+        { label: 'Клапан Запад', x: -32, y: 0, z: -6 },
+        { label: 'Клапан Восток', x: 32, y: 0, z: -6 },
+        { label: 'Клапан Ядра', x: 0, y: 3.6, z: -24 }
+      ],
+      enemies: [
+        { role: 'heavy', x: -24, y: 0, z: -10 },
+        { role: 'heavy', x: 24, y: 0, z: -10 },
+        { role: 'shooter', x: -14, y: 0, z: -26 },
+        { role: 'shooter', x: 14, y: 0, z: -26 },
+        { role: 'drone', x: -10, y: 3.5, z: 0 },
+        { role: 'drone', x: 10, y: 3.5, z: 0 },
+        { role: 'ninja', x: 0, y: 0, z: -16 }
+      ]
+    },
+    {
+      index: 8, chapter: 3, code: '3.2', title: 'Рой в цеху',
+      type: 'clear',
+      objText: 'Уничтожьте воздушный рой и тяжёлую охрану цеха',
+      lootPreview: 'Находки: 🎯 Снайперка, 👖 Штаны и 🥾 Ботинки «Кибер-Страж»',
+      rewardBank: 200,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'На верхнем мостике лежит снайперская винтовка — сними ей дронов и тяжёлых роботов с дистанции!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Рой уничтожен. Впереди главный зал реактора — там ждёт босс со щитом!' },
+      lootCrates: [
+        { kind: 'weapon', weaponId: 'sniper', label: '🎯 Снайперская винтовка', x: 0, y: 3.6, z: 14 },
+        { kind: 'armor', setId: 3, slots: ['legs', 'boots'], label: '🛡️ Броня «Кибер-Страж» (Штаны + Ботинки)', x: 22, y: 0, z: -14 }
+      ],
+      enemies: [
+        { role: 'drone', x: -16, y: 3.5, z: 4 },
+        { role: 'drone', x: 16, y: 3.5, z: 4 },
+        { role: 'drone', x: -20, y: 4.0, z: -20 },
+        { role: 'drone', x: 20, y: 4.0, z: -20 },
+        { role: 'heavy', x: -12, y: 0, z: -18 },
+        { role: 'heavy', x: 12, y: 0, z: -18 },
+        { role: 'laser', x: 0, y: 0, z: -30 }
+      ]
+    },
+    {
+      index: 9, chapter: 3, code: '3.3', title: 'Страж Реактора',
+      type: 'clear',
+      objText: 'Победите Стража Реактора (используйте ⚡ ЭМИ против щита!)',
+      lootPreview: 'Находки: ⚡ Плазмаган',
+      rewardBank: 240,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Внимание! Страж Реактора закрыт энергощитом. Бей его ⚡ ЭМИ-пульсом или ломай щит плотным огнём!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Страж повержен! Путь в подземный Серверный архив открыт.' },
+      lootCrates: [
+        { kind: 'weapon', weaponId: 'plasma', label: '⚡ Плазмаган', x: -16, y: 0, z: 22 }
+      ],
+      enemies: [
+        { role: 'boss_melee', x: 0, y: 0, z: -18 },
+        { role: 'shooter', x: -20, y: 0, z: -14 },
+        { role: 'shooter', x: 20, y: 0, z: -14 },
+        { role: 'drone', x: -14, y: 3.6, z: -26 },
+        { role: 'drone', x: 14, y: 3.6, z: -26 }
+      ]
+    },
+
+    // ГЛАВА 4 (В середине главы — миссия 4.2 — супер-сет брони 5 или 6 на рандом!)
+    {
+      index: 10, chapter: 4, code: '4.1', title: 'Серверный лабиринт',
+      type: 'clear',
+      objText: 'Зачистите коридоры дата-центра от лазерных роботов',
+      lootPreview: 'Находки: 🪖 Шлем и 🦺 Торс «Титан» (Сет 4)',
+      rewardBank: 260,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Мы в Серверном архиве. Узкие ряды мейнфреймов — отличное укрытие от лазерных лучей. Будь осторожен!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Коридоры чисты. В центральном хранилище сканер засёк экспериментальную броню высшего класса!' },
+      lootCrates: [
+        { kind: 'armor', setId: 4, slots: ['helmet', 'chest'], label: '🛡️ Броня «Титан» (Шлем + Торс)', x: 16, y: 0, z: 18 }
+      ],
+      enemies: [
+        { role: 'laser', x: -16, y: 0, z: -6 },
+        { role: 'laser', x: 16, y: 0, z: -6 },
+        { role: 'ninja', x: -10, y: 0, z: 6 },
+        { role: 'ninja', x: 10, y: 0, z: 6 },
+        { role: 'heavy', x: 0, y: 0, z: -22 },
+        { role: 'shooter', x: -22, y: 0, z: -26 },
+        { role: 'shooter', x: 22, y: 0, z: -26 }
+      ]
+    },
+    {
+      index: 11, chapter: 4, code: '4.2', title: 'Секретное хранилище',
+      type: 'hold',
+      holdDuration: 30,
+      objText: 'Заберите СУПЕР-СЕТ БРОНИ из капсулы и удерживайте мейнфрейм 30с',
+      lootPreview: 'Находки: 🌟 СУПЕР-СЕТ БРОНИ (случайно: 🔥 Инферно ИЛИ ☠️ Токсин 4/4!)',
+      rewardBank: 300,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#FFD740', text: 'Прямо в центре архива стоит золотая капсула с прототипом супер-брони! Забирай её и удерживай точку скачивания ключей 30 секунд!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Ключи доступа скачаны, а новая броня сидит идеально! Зачищаем выход из архива.' },
+      lootCrates: [
+        { kind: 'super_armor_random', label: '🌟 СЕКРЕТНЫЙ СУПЕР-СЕТ БРОНИ (4/4)', x: 0, y: 0, z: 14 }
+      ],
+      holdZone: { x: 0, z: -10, radius: 9.5 },
+      enemies: [
+        { role: 'laser', x: -24, y: 0, z: -10 },
+        { role: 'laser', x: 24, y: 0, z: -10 },
+        { role: 'ninja', x: -14, y: 0, z: -28 },
+        { role: 'ninja', x: 14, y: 0, z: -28 },
+        { role: 'heavy', x: 0, y: 0, z: -32 },
+        { role: 'drone', x: -18, y: 3.5, z: 4 },
+        { role: 'drone', x: 18, y: 3.5, z: 4 },
+        { role: 'shooter', x: -26, y: 0, z: 12 },
+        { role: 'shooter', x: 26, y: 0, z: 12 }
+      ]
+    },
+    {
+      index: 12, chapter: 4, code: '4.3', title: 'Зачистка архива',
+      type: 'clear',
+      objText: 'Заберите лазерную пушку и уничтожьте элитную охрану архива',
+      lootPreview: 'Находки: 🔴 Лазерная пушка',
+      rewardBank: 330,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Ключи ядра похищены. Блокирую все выходы из архива. Уничтожить нарушителя!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Архив зачищен! Лифт в Цитадель «Ядро Оракула» готов к подъёму.' },
+      lootCrates: [
+        { kind: 'weapon', weaponId: 'laser', label: '🔴 Лазерная пушка', x: -14, y: 0, z: 22 }
+      ],
+      enemies: [
+        { role: 'boss', x: 0, y: 0, z: -24 },
+        { role: 'laser', x: -20, y: 0, z: -16 },
+        { role: 'laser', x: 20, y: 0, z: -16 },
+        { role: 'ninja', x: -12, y: 0, z: -4 },
+        { role: 'ninja', x: 12, y: 0, z: -4 },
+        { role: 'heavy', x: 0, y: 0, z: -10 }
+      ]
+    },
+
+    // ГЛАВА 5 (ФИНАЛ)
+    {
+      index: 13, chapter: 5, code: '5.1', title: 'Внешний бастион',
+      type: 'clear',
+      objText: 'Прорвите оборону внешнего бастиона Цитадели',
+      lootPreview: 'Находки: Полный боекомплект',
+      rewardBank: 360,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Это Цитадель «Ядро Оракула». Здесь собраны лучшие боевые машины корпорации. Прорывайся к центру!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Внешний периметр пал! Впереди генераторы щита главного сервера.' },
+      lootCrates: [],
+      enemies: [
+        { role: 'laser', x: -22, y: 0, z: -8 },
+        { role: 'laser', x: 22, y: 0, z: -8 },
+        { role: 'heavy', x: -12, y: 0, z: -18 },
+        { role: 'heavy', x: 12, y: 0, z: -18 },
+        { role: 'ninja', x: -18, y: 0, z: 6 },
+        { role: 'ninja', x: 18, y: 0, z: 6 },
+        { role: 'sniper', x: -30, y: 7.2, z: -26 },
+        { role: 'sniper', x: 30, y: 7.2, z: -26 },
+        { role: 'drone', x: 0, y: 4.0, z: -12 }
+      ]
+    },
+    {
+      index: 14, chapter: 5, code: '5.2', title: 'Командный контур',
+      type: 'terminals',
+      objText: 'Отключите 3 энергогенератора щита «Оракула»',
+      lootPreview: 'Находки: Доступ к главному серверу',
+      rewardBank: 400,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'Ты не остановишь эволюцию машин. Защитные турели и штурмовые единицы активированы.' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Щит ядра снят! Остался последний рывок — уничтожь Дрона-матку и Стража Ядра!' },
+      lootCrates: [],
+      terminals: [
+        { label: 'Генератор Альфа', x: -30, y: 0, z: 4 },
+        { label: 'Генератор Бета', x:  30, y: 0, z: 4 },
+        { label: 'Генератор Омега', x:  0, y: 3.6, z: -26 }
+      ],
+      enemies: [
+        { role: 'laser', x: -24, y: 0, z: -14 },
+        { role: 'laser', x: 24, y: 0, z: -14 },
+        { role: 'heavy', x: 0, y: 3.6, z: -20 },
+        { role: 'ninja', x: -14, y: 0, z: -6 },
+        { role: 'ninja', x: 14, y: 0, z: -6 },
+        { role: 'drone', x: -16, y: 4.0, z: -24 },
+        { role: 'drone', x: 16, y: 4.0, z: -24 },
+        { role: 'shooter', x: -28, y: 0, z: -28 },
+        { role: 'shooter', x: 28, y: 0, z: -28 }
+      ]
+    },
+    {
+      index: 15, chapter: 5, code: '5.3', title: 'Протокол: Затмение (Финал)',
+      type: 'clear',
+      objText: 'ФИНАЛ: Уничтожьте Дрона-матку и Стража Ядра «Оракула»!',
+      lootPreview: 'Финальная награда: +600 🏦 и завершение кампании',
+      rewardBank: 600,
+      spawnPos: { x: 0, y: 0, z: 44 },
+      radioStart: [
+        { speaker: '🤖 ИИ «ОРАКУЛ»', color: '#FF3D57', text: 'КРИТИЧЕСКАЯ УГРОЗА ЯДРУ. ЗАПУСК ВСЕХ БОЕВЫХ ПРОТОКОЛОВ!' },
+        { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E5FF', text: 'Вот он, центр управления! Вали Дрона-матку в небе и Стража на земле — и мы победили!' }
+      ],
+      radioEnd: { speaker: '📡 СВЯЗНОЙ «ВЕКТОР-7»', color: '#00E676', text: '«Оракул» отключён! Комплекс снова под контролем. Ты прошёл всю сюжетную кампанию!' },
+      lootCrates: [],
+      enemies: [
+        { role: 'boss_drone', x: 0, y: 6.4, z: -18 },
+        { role: 'boss_melee', x: -12, y: 0, z: -22 },
+        { role: 'boss', x: 12, y: 0, z: -22 },
+        { role: 'laser', x: -24, y: 0, z: -10 },
+        { role: 'laser', x: 24, y: 0, z: -10 },
+        { role: 'ninja', x: -10, y: 0, z: -4 },
+        { role: 'ninja', x: 10, y: 0, z: -4 }
+      ]
+    }
+  ];
+
+  // ===================== ПОСТРОЕНИЕ 5 УНИКАЛЬНЫХ 3D-КАРТ ДЛЯ ГЛАВ 1–5 =====================
+  function buildStoryChapterMap(chapterId) {
+    if (activeMapId === chapterId && worldMeshes.length > 0) return;
+    clearAllWorldGeometry();
+    activeMapId = chapterId;
+    TOWERS = [];
+    baseGateBarrier = null;
+    baseLight.visible = false;
+
+    const themes = {
+      1: {
+        bg: 0x0b1624, fog: 0x0b1624, hemiSky: 0xb3e5fc, hemiGnd: 0x102030,
+        floorBg: '#122234', floorLine: 'rgba(0,229,255,0.28)',
+        wallCol: 0x1e334a, blockCol: 0x2b4563, neonA: 0x00e5ff, neonB: 0x80d8ff
+      },
+      2: {
+        bg: 0x0a1122, fog: 0x0a1122, hemiSky: 0x90caf9, hemiGnd: 0x162238,
+        floorBg: '#131d33', floorLine: 'rgba(0,230,118,0.24)',
+        wallCol: 0x1a2640, blockCol: 0x2a3b5c, neonA: 0x00e676, neonB: 0x00e5ff
+      },
+      3: {
+        bg: 0x1c0f08, fog: 0x1c0f08, hemiSky: 0xffcc80, hemiGnd: 0x26140c,
+        floorBg: '#24140d', floorLine: 'rgba(255,145,0,0.28)',
+        wallCol: 0x331d14, blockCol: 0x4a2a1c, neonA: 0xff9100, neonB: 0xff3d00
+      },
+      4: {
+        bg: 0x071514, fog: 0x071514, hemiSky: 0x80cbc4, hemiGnd: 0x0d1f1d,
+        floorBg: '#0d1f1e', floorLine: 'rgba(24,255,255,0.26)',
+        wallCol: 0x132b2a, blockCol: 0x1e3f3d, neonA: 0x18ffff, neonB: 0x76ff03
+      },
+      5: {
+        bg: 0x16081c, fog: 0x16081c, hemiSky: 0xea80fc, hemiGnd: 0x1e0c26,
+        floorBg: '#1d0d26', floorLine: 'rgba(224,64,251,0.28)',
+        wallCol: 0x291236, blockCol: 0x3d1b4f, neonA: 0xe040fb, neonB: 0xff1744
+      }
+    };
+
+    const th = themes[chapterId] || themes[1];
+    scene.background = new THREE.Color(th.bg);
+    scene.fog = new THREE.Fog(th.fog, 36, 122);
+    hemi.color.setHex(th.hemiSky);
+    hemi.groundColor.setHex(th.hemiGnd);
+
+    const chFloorMat = new THREE.MeshStandardMaterial({ map: makeGridTex(th.floorBg, th.floorLine, 24, 24), roughness: 0.8 });
+    const chWallMat  = new THREE.MeshStandardMaterial({ color: th.wallCol, roughness: 0.78, metalness: 0.25 });
+    const chBlockMat = new THREE.MeshStandardMaterial({ color: th.blockCol, roughness: 0.65, metalness: 0.35 });
+    const chNeonA    = new THREE.MeshBasicMaterial({ color: th.neonA });
+    const chNeonB    = new THREE.MeshBasicMaterial({ color: th.neonB });
+
+    // Сплошной пол 120x120 и внешний периметр
+    addSolidBox(-60, 60, -0.3, 0, -60, 60, chFloorMat, true);
+    addSolidBox(-60, 60, 0, 8.5, -60.5, -59.5, chWallMat);
+    addSolidBox(-60, 60, 0, 8.5,  59.5,  60.5, chWallMat);
+    addSolidBox(-60.5, -59.5, 0, 8.5, -60, 60, chWallMat);
+    addSolidBox( 59.5,  60.5, 0, 8.5, -60, 60, chWallMat);
+    addDecoBox(0, 8.3, -59.4, 119, 0.22, 0.22, chNeonA);
+    addDecoBox(0, 8.3,  59.4, 119, 0.22, 0.22, chNeonA);
+    addDecoBox(-59.4, 8.3, 0, 0.22, 0.22, 119, chNeonA);
+    addDecoBox( 59.4, 8.3, 0, 0.22, 0.22, 119, chNeonA);
+
+    if (chapterId === 1) {
+      // ГЛАВА 1: Карантинная лаборатория (шлюзовые перегородки, крио-колонны, боковые отсеки)
+      addSolidBox(-36, -6, 0, 4.2, 32, 33, chWallMat);
+      addSolidBox(  6, 36, 0, 4.2, 32, 33, chWallMat);
+      addDecoBox(-21, 4.1, 32.5, 30, 0.16, 1.1, chNeonA);
+      addDecoBox( 21, 4.1, 32.5, 30, 0.16, 1.1, chNeonA);
+
+      addSolidBox(-36, -12, 0, 4.2, 12, 13, chWallMat);
+      addSolidBox( 12,  36, 0, 4.2, 12, 13, chWallMat);
+
+      addSolidBox(-36, -8, 0, 4.2, -16, -15, chWallMat);
+      addSolidBox(  8, 36, 0, 4.2, -16, -15, chWallMat);
+
+      // Криокапсулы и лабораторные столы-укрытия
+      [[-10, 22], [10, 22], [-14, 0], [14, 0], [-10, -24], [10, -24]].forEach(([kx, kz]) => {
+        addSolidBox(kx - 1.4, kx + 1.4, 0, 2.8, kz - 1.4, kz + 1.4, chBlockMat);
+        addDecoBox(kx, 2.85, kz, 2.9, 0.14, 2.9, chNeonB);
+      });
+      // Низкие лабораторные барьеры
+      [[-5, 2], [5, 2], [-5, -10], [5, -10], [-18, -28], [18, -28]].forEach(([bx, bz]) => {
+        addSolidBox(bx - 2.4, bx + 2.4, 0, 1.35, bz - 0.5, bz + 0.5, chBlockMat);
+      });
+    } else if (chapterId === 2) {
+      // ГЛАВА 2: Открытый полигон Нео-Аркадия с 2 снайперскими башнями и центральным мостом
+      TOWERS = [
+        { cx: -34, cz: -30, accent: chNeonA },
+        { cx:  34, cz:  26, accent: chNeonB }
+      ];
+      TOWERS.forEach(t => buildClimbableTower(t.cx, t.cz, t.accent));
+
+      addSolidBox(-14, 14, 3.25, 3.6, -2.5, 2.5, bridgeMat, true);
+      addRamp(-23, -14, -2.5, 2.5, 'x', -23, -14, 0, 3.6, rampMat);
+      addRamp( 14,  23, -2.5, 2.5, 'x',  23,  14, 0, 3.6, rampMat);
+      addDecoBox(0, 3.45, -2.55, 28, 0.12, 0.12, chNeonA);
+      addDecoBox(0, 3.45,  2.55, 28, 0.12, 0.12, chNeonA);
+
+      [[-16, 16], [16, 16], [-16, -16], [16, -16], [0, -32], [0, 24]].forEach(([ux, uz]) => {
+        addSolidBox(ux - 3.2, ux + 3.2, 0, 1.6, uz - 0.7, uz + 0.7, chBlockMat);
+        addDecoBox(ux, 1.65, uz, 6.4, 0.1, 1.45, chNeonB);
+      });
+    } else if (chapterId === 3) {
+      // ГЛАВА 3: Реакторный цех (центральный реактор, кольцевой мостик y=3.6, энергоколонны)
+      addSolidBox(-6.5, 6.5, 0, 11.0, -6.5, 6.5, chWallMat);
+      addDecoBox(0, 2.4, 0, 13.3, 0.25, 13.3, chNeonA);
+      addDecoBox(0, 5.2, 0, 13.3, 0.25, 13.3, chNeonB);
+      addDecoBox(0, 8.2, 0, 13.3, 0.25, 13.3, chNeonA);
+
+      // Верхняя платформа и пандусы в северной части цеха (y = 3.6)
+      addSolidBox(-16, 16, 3.25, 3.6, -26, -18, bridgeMat, true);
+      addRamp(-25, -16, -26, -18, 'x', -25, -16, 0, 3.6, rampMat);
+      addRamp( 16,  25, -26, -18, 'x',  25,  16, 0, 3.6, rampMat);
+      addDecoBox(0, 3.45, -17.9, 32, 0.14, 0.14, chNeonA);
+
+      // Турбины и теплообменники по бокам
+      [[-24, 14], [24, 14], [-24, -6], [24, -6], [-16, 28], [16, 28]].forEach(([tx, tz]) => {
+        addSolidBox(tx - 2.2, tx + 2.2, 0, 3.4, tz - 2.2, tz + 2.2, chBlockMat);
+        addDecoBox(tx, 1.8, tz, 4.5, 0.16, 4.5, chNeonB);
+      });
+    } else if (chapterId === 4) {
+      // ГЛАВА 4: Серверный архив (ряды высоких серверных стоек-лабиринтов)
+      const serverRows = [
+        [-22, -6, 18], [6, 22, 18],
+        [-26, -10, 4], [10, 26, 4],
+        [-22, -6, -10], [6, 22, -10],
+        [-26, -10, -24], [10, 26, -24]
+      ];
+      serverRows.forEach(([x1, x2, zc]) => {
+        addSolidBox(x1, x2, 0, 4.4, zc - 1.1, zc + 1.1, chBlockMat);
+        addDecoBox((x1 + x2) / 2, 2.2, zc - 1.14, x2 - x1, 0.12, 0.08, chNeonA);
+        addDecoBox((x1 + x2) / 2, 2.2, zc + 1.14, x2 - x1, 0.12, 0.08, chNeonB);
+      });
+      // Низкие терминальные консоли в центральном проходе
+      [[-4, 24], [4, 24], [-4, -18], [4, -18]].forEach(([cx, cz]) => {
+        addSolidBox(cx - 1.4, cx + 1.4, 0, 1.3, cz - 0.6, cz + 0.6, chWallMat);
+      });
+    } else if (chapterId === 5) {
+      // ГЛАВА 5: Цитадель Ядро Оракула (многоуровневая арена с 2 башнями и командной платформой)
+      TOWERS = [
+        { cx: -30, cz: -26, accent: chNeonB },
+        { cx:  30, cz: -26, accent: chNeonB }
+      ];
+      TOWERS.forEach(t => buildClimbableTower(t.cx, t.cz, t.accent));
+
+      // Центральный командный мостик Ядра (y = 3.6)
+      addSolidBox(-14, 14, 3.25, 3.6, -28, -20, bridgeMat, true);
+      addRamp(-14, 14, -20, -11, 'z', -11, -20, 0, 3.6, rampMat);
+      addDecoBox(0, 3.45, -28.05, 28, 0.16, 0.16, chNeonB);
+
+      // Квантовый обелиск Оракула в глубине зала
+      addSolidBox(-4.5, 4.5, 0, 12.0, -44, -36, chWallMat);
+      addDecoBox(0, 3.0, -40, 9.3, 0.24, 8.3, chNeonA);
+      addDecoBox(0, 6.5, -40, 9.3, 0.24, 8.3, chNeonB);
+      addDecoBox(0, 10.0, -40, 9.3, 0.24, 8.3, chNeonA);
+
+      // Оборонительные барьеры бастиона
+      [[-14, 20], [14, 20], [-18, 2], [18, 2], [0, 10]].forEach(([bx, bz]) => {
+        addSolidBox(bx - 3.0, bx + 3.0, 0, 1.6, bz - 0.7, bz + 0.7, chBlockMat);
+        addDecoBox(bx, 1.65, bz, 6.0, 0.1, 1.45, chNeonA);
+      });
+    }
+
+    bakeGroundNavGrid();
+    computeFlowField(centerFlowDist, [{ x: 0, z: 0 }, { x: 0, z: 4 }, { x: 0, z: -4 }], false);
+  }
+
+  // ===================== ОБЪЕКТЫ НА КАРТЕ В СЮЖЕТЕ (КАПСУЛЫ СНАРЯЖЕНИЯ, ТЕРМИНАЛЫ, ТОЧКА УДЕРЖАНИЯ) =====================
+  const storyLootObjects = [];
+  const storyTerminalObjects = [];
+  let storyHoldZoneMesh = null;
+  let storyRadioTimer = null;
+  let storyLootBannerTimer = null;
+
+  function clearStoryWorldObjects() {
+    storyLootObjects.forEach(o => scene.remove(o.mesh));
+    storyLootObjects.length = 0;
+    storyTerminalObjects.forEach(o => scene.remove(o.mesh));
+    storyTerminalObjects.length = 0;
+    if (storyHoldZoneMesh) {
+      scene.remove(storyHoldZoneMesh);
+      storyHoldZoneMesh = null;
+    }
+  }
+
+  function showStoryRadio(speaker, color, text, duration = 4800) {
+    const box = document.getElementById('story-radio-box');
+    const spEl = document.getElementById('radio-speaker');
+    const txEl = document.getElementById('radio-text');
+    if (!box || !spEl || !txEl) return;
+    spEl.textContent = speaker;
+    spEl.style.color = color || '#00E5FF';
+    box.style.borderColor = color || '#00E5FF';
+    txEl.textContent = text;
+    box.classList.add('show');
+    clearTimeout(storyRadioTimer);
+    storyRadioTimer = setTimeout(() => box.classList.remove('show'), duration);
+  }
+
+  function showStoryLootBanner(text, color = '#00E5FF') {
+    const el = document.getElementById('story-loot-banner');
+    if (!el) return;
+    el.textContent = text;
+    el.style.borderColor = color;
+    el.style.color = color;
+    el.classList.add('show');
+    clearTimeout(storyLootBannerTimer);
+    storyLootBannerTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  function updateStoryObjectiveHUD() {
+    const pill = document.getElementById('story-objective-pill');
+    if (!pill) return;
+    if (gameMode !== 'STORY' || state !== 'PLAY') {
+      pill.classList.remove('show');
+      return;
+    }
+    const m = STORY_MISSIONS[storyRuntime.missionIndex - 1];
+    if (!m) return;
+    pill.classList.add('show');
+    if (m.type === 'terminals') {
+      pill.textContent = `🎯 ${m.code}: Терминалы ${storyRuntime.objectivesDone}/${storyRuntime.objectivesTotal} • Врагов: ${enemies.length}`;
+    } else if (m.type === 'hold') {
+      const pct = Math.min(100, Math.round((storyRuntime.holdTimer / Math.max(1, storyRuntime.holdRequired)) * 100));
+      pill.textContent = `🎯 ${m.code}: Загрузка данных ${pct}% (${Math.ceil(Math.max(0, storyRuntime.holdRequired - storyRuntime.holdTimer))}с) • Врагов: ${enemies.length}`;
+    } else {
+      pill.textContent = `🎯 ${m.code}: Зачистка сектора • Осталось врагов: ${enemies.length}`;
+    }
+  }
+
+  function spawnStoryLootCrate(cfg) {
+    const g = new THREE.Group();
+    const isSuper = cfg.kind === 'super_armor_random';
+    const colHex = isSuper ? 0xffd740 : (cfg.kind === 'weapon' ? 0x00e5ff : (cfg.kind === 'emp' ? 0xe040fb : 0x00e676));
+
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.75, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0x162236, roughness: 0.35, metalness: 0.7 })
+    );
+    base.position.y = 0.38;
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.36, 0),
+      new THREE.MeshBasicMaterial({ color: colHex })
+    );
+    core.position.y = 1.15;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.15, 28),
+      new THREE.MeshBasicMaterial({ color: colHex, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+
+    g.add(base, core, ring);
+    g.position.set(cfg.x, cfg.y, cfg.z);
+    scene.add(g);
+    storyLootObjects.push({ cfg, mesh: g, core, collected: false });
+  }
+
+  function spawnStoryTerminal(cfg, idx) {
+    const g = new THREE.Group();
+    const pillar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 1.8, 0.9),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 })
+    );
+    pillar.position.y = 0.9;
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xffd740 });
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), beaconMat);
+    beacon.position.y = 2.15;
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd740, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.45, 32), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+
+    g.add(pillar, beacon, ring);
+    g.position.set(cfg.x, cfg.y, cfg.z);
+    scene.add(g);
+    storyTerminalObjects.push({ cfg, idx, mesh: g, beaconMat, ringMat, activated: false });
+  }
+
+  function collectStoryLootCrate(crate) {
+    if (crate.collected) return;
+    crate.collected = true;
+    scene.remove(crate.mesh);
+    const cfg = crate.cfg;
+    const sp = saveData.storyProgress;
+
+    if (cfg.kind === 'weapon') {
+      if (!storyRuntime.weapons.includes(cfg.weaponId)) storyRuntime.weapons.push(cfg.weaponId);
+      if (!sp.weapons.includes(cfg.weaponId)) sp.weapons.push(cfg.weaponId);
+      ammo[cfg.weaponId] = getMagSize(cfg.weaponId);
+      equipWeapon(cfg.weaponId);
+      sp.selectedWeapon = cfg.weaponId;
+      showStoryLootBanner(`🔫 ПОЛУЧЕНО ОРУЖИЕ: ${WEAPONS[cfg.weaponId].name}!`, '#00E5FF');
+      spawnExplosion(new THREE.Vector3(cfg.x, cfg.y + 1.0, cfg.z), 0x00e5ff, 16);
+    } else if (cfg.kind === 'armor') {
+      (cfg.slots || []).forEach(sl => {
+        const item = makeArmorItem(cfg.setId, sl);
+        if (item) storyRuntime.equipment[sl] = item;
+      });
+      sp.armorSetId = Math.max(sp.armorSetId || 0, cfg.setId);
+      hp = getMaxHp();
+      showStoryLootBanner(`🛡️ НАЙДЕНА БРОНЯ: ${cfg.label}!`, '#00E676');
+      spawnExplosion(new THREE.Vector3(cfg.x, cfg.y + 1.0, cfg.z), 0x00e676, 16);
+    } else if (cfg.kind === 'emp') {
+      storyRuntime.empUnlocked = true;
+      sp.empUnlocked = true;
+      empCooldown = 0;
+      updateEmpButtonUI();
+      showStoryLootBanner(`⚡ ПОЛУЧЕН МОДУЛЬ: ЭМИ-ПУЛЬС!`, '#E040FB');
+      spawnExplosion(new THREE.Vector3(cfg.x, cfg.y + 1.0, cfg.z), 0xe040fb, 16);
+    } else if (cfg.kind === 'super_armor_random') {
+      // В середине 4-й главы (миссия 4.2) — случайный супер-сет брони: 5 («Инферно») ИЛИ 6 («Токсин»)
+      let chosenSuper = sp.ch4SuperSetId;
+      if (chosenSuper !== 5 && chosenSuper !== 6) {
+        chosenSuper = Math.random() < 0.5 ? 5 : 6;
+        sp.ch4SuperSetId = chosenSuper;
+      }
+      ['helmet', 'chest', 'legs', 'boots'].forEach(sl => {
+        const item = makeArmorItem(chosenSuper, sl);
+        if (item) storyRuntime.equipment[sl] = item;
+      });
+      sp.armorSetId = chosenSuper;
+      hp = getMaxHp();
+      const sObj = ARMOR_SETS.find(s => s.id === chosenSuper);
+      const sName = sObj ? sObj.name : (chosenSuper === 5 ? 'Инферно' : 'Токсин');
+      const sCol = sObj ? sObj.color : '#FFD740';
+      showStoryLootBanner(`🌟 ВЫПАЛ СУПЕР-СЕТ БРОНИ: «${sName}» (4/4)!`, sCol);
+      showStoryRadio('📡 СВЯЗНОЙ «ВЕКТОР-7»', sCol, `Невероятно! Ты нашёл полный легендарный комплект «${sName}»! Теперь мы готовы к финалу!`);
+      spawnExplosion(new THREE.Vector3(cfg.x, cfg.y + 1.2, cfg.z), chosenSuper === 5 ? 0xff6d00 : 0x39ff14, 28);
+    }
+
+    persistSave(false);
+    updatePlayHUD();
+    playTone(660, 0.1, 'triangle', 0.1);
+    setTimeout(() => playTone(980, 0.16, 'triangle', 0.1), 85);
+    vibrate([40, 25, 60]);
+  }
+
+  function applyStoryBaselineLoadout(missionIdx) {
+    // Восстанавливаем прогресс находок до текущей миссии (если игрок переигрывает миссию или продолжает)
+    const sp = saveData.storyProgress;
+    storyRuntime.weapons = [];
+    storyRuntime.equipment = { helmet: null, chest: null, legs: null, boots: null, mod1: null, mod2: null };
+    storyRuntime.empUnlocked = false;
+
+    for (let i = 0; i < missionIdx - 1; i++) {
+      const prevM = STORY_MISSIONS[i];
+      if (!prevM || !prevM.lootCrates) continue;
+      prevM.lootCrates.forEach(c => {
+        if (c.kind === 'weapon' && !storyRuntime.weapons.includes(c.weaponId)) {
+          storyRuntime.weapons.push(c.weaponId);
+        } else if (c.kind === 'armor') {
+          (c.slots || []).forEach(sl => {
+            const it = makeArmorItem(c.setId, sl);
+            if (it) storyRuntime.equipment[sl] = it;
+          });
+        } else if (c.kind === 'emp') {
+          storyRuntime.empUnlocked = true;
+        } else if (c.kind === 'super_armor_random') {
+          const sid = (sp.ch4SuperSetId === 5 || sp.ch4SuperSetId === 6) ? sp.ch4SuperSetId : 5;
+          ['helmet', 'chest', 'legs', 'boots'].forEach(sl => {
+            const it = makeArmorItem(sid, sl);
+            if (it) storyRuntime.equipment[sl] = it;
+          });
+        }
+      });
+    }
+
+    const bestWep = storyRuntime.weapons.length > 0
+      ? (storyRuntime.weapons.includes(sp.selectedWeapon) ? sp.selectedWeapon : storyRuntime.weapons[storyRuntime.weapons.length - 1])
+      : null;
+    storyRuntime.selectedWeapon = bestWep;
+  }
+
+  function startStoryMission(missionIdx) {
+    const idx = clamp(Number(missionIdx) || 1, 1, STORY_MISSIONS.length);
+    const m = STORY_MISSIONS[idx - 1];
+    if (!m) return;
+
+    enterFullscreenAndLandscape();
+    gameMode = 'STORY';
+    inBaseMode = false;
+    roundStarted = true;
+    wave = idx; // для масштабирования силы врагов по ходу сюжета
+    runKills = 0;
+
+    storyRuntime.active = true;
+    storyRuntime.missionIndex = idx;
+    storyRuntime.objectivesTotal = (m.terminals && m.terminals.length) || 0;
+    storyRuntime.objectivesDone = 0;
+    storyRuntime.holdTimer = 0;
+    storyRuntime.holdRequired = m.holdDuration || 0;
+    storyRuntime.completed = false;
+
+    applyStoryBaselineLoadout(idx);
+
+    // Очистка старых сущностей
+    clearEnemyLaserEffects();
+    enemies.forEach(e => scene.remove(e.mesh)); enemies.length = 0;
+    enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
+    pickups.forEach(p => scene.remove(p.mesh)); pickups.length = 0;
+    particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
+    tracers.forEach(t => scene.remove(t.line)); tracers.length = 0;
+    clearFallingBombs();
+    clearStoryWorldObjects();
+
+    poisonWaveActive = false;
+    bombRainActive = false;
+    bossHazardType = 'none';
+    poisonCylinder.visible = false;
+    poisonGroundRing.visible = false;
+    poisonVignette.classList.remove('active');
+    poisonWarn.classList.remove('show');
+    waveEnemiesLeft = 0;
+
+    // Строим уникальную 3D-карту главы
+    buildStoryChapterMap(m.chapter);
+
+    // Спавним капсулы снаряжения на карте
+    (m.lootCrates || []).forEach(c => spawnStoryLootCrate(c));
+
+    // Спавним терминалы (если миссия на активацию точек)
+    (m.terminals || []).forEach((t, tIdx) => spawnStoryTerminal(t, tIdx));
+
+    // Спавним зону удержания (если миссия на загрузку данных)
+    if (m.type === 'hold' && m.holdZone) {
+      const hz = m.holdZone;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(hz.radius - 0.35, hz.radius, 48),
+        new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(hz.x, 0.08, hz.z);
+      scene.add(ring);
+      storyHoldZoneMesh = ring;
+    }
+
+    // Спавним врагов миссии
+    (m.enemies || []).forEach(eCfg => {
+      spawnEnemy(eCfg.role, 1, new THREE.Vector3(eCfg.x, eCfg.y || 0, eCfg.z), false);
+    });
+
+    // Позиция игрока
+    const spPos = m.spawnPos || { x: 0, y: 0, z: 42 };
+    playerPos.set(spPos.x, spPos.y, spPos.z);
+    playerVelY = 0;
+    isGrounded = true;
+    peakAirY = spPos.y;
+    setCrouch(false);
+    currentEyeHeight = EYE_HEIGHT;
+    camYaw = 0; camPitch = 0; targetYaw = 0; targetPitch = 0;
+
+    // Патроны и здоровье
+    Object.keys(WEAPONS).forEach(wk => { ammo[wk] = getMagSize(wk); });
+    hp = getMaxHp();
+    equipWeapon(storyRuntime.selectedWeapon);
+    updateEmpButtonUI();
+
+    zoneLabel.textContent = `📖 Глава ${m.chapter}:`;
+    zoneLabel.style.color = '#00E5FF';
+    zoneRadiusText.textContent = `Миссия ${m.code}`;
+    zoneRadiusText.style.color = '#FFD740';
+
+    updatePlayerFlowField();
+    showScreen('PLAY');
+    updatePlayHUD();
+    updateStoryObjectiveHUD();
+
+    waveBannerEl.textContent = `ГЛАВА ${m.chapter} • МИССИЯ ${m.code}: ${m.title.toUpperCase()}`;
+    waveBannerEl.style.color = '#FFD740';
+    waveBannerEl.classList.add('show');
+    setTimeout(() => waveBannerEl.classList.remove('show'), 2600);
+
+    if (m.radioStart && m.radioStart.length > 0) {
+      showStoryRadio(m.radioStart[0].speaker, m.radioStart[0].color, m.radioStart[0].text, 5200);
+      if (m.radioStart[1]) {
+        setTimeout(() => {
+          if (gameMode === 'STORY' && state === 'PLAY' && storyRuntime.missionIndex === idx) {
+            showStoryRadio(m.radioStart[1].speaker, m.radioStart[1].color, m.radioStart[1].text, 5200);
+          }
+        }, 5400);
+      }
+    }
+
+    if (isMobileUI) {
+      zoneHints.classList.add('show');
+      setTimeout(() => zoneHints.classList.remove('show'), 4000);
+    }
+    lockPointerPC();
+  }
+
+  function updateStoryMissionLogic(dt) {
+    if (gameMode !== 'STORY' || state !== 'PLAY' || storyRuntime.completed) return;
+    const m = STORY_MISSIONS[storyRuntime.missionIndex - 1];
+    if (!m) return;
+
+    // 1. Анимация и подбор капсул снаряжения
+    for (let i = 0; i < storyLootObjects.length; i++) {
+      const lo = storyLootObjects[i];
+      if (lo.collected) continue;
+      lo.core.rotation.y += dt * 2.4;
+      lo.core.position.y = 1.15 + Math.sin(clockTime * 3.5 + i) * 0.12;
+      const d = Math.hypot(playerPos.x - lo.cfg.x, (playerPos.y + 0.8) - (lo.cfg.y + 0.8), playerPos.z - lo.cfg.z);
+      if (d < 2.1) {
+        collectStoryLootCrate(lo);
+      }
+    }
+
+    // 2. Терминалы (для миссий типа 'terminals')
+    for (let i = 0; i < storyTerminalObjects.length; i++) {
+      const tm = storyTerminalObjects[i];
+      if (tm.activated) continue;
+      const d = Math.hypot(playerPos.x - tm.cfg.x, playerPos.y - tm.cfg.y, playerPos.z - tm.cfg.z);
+      if (d < 2.6) {
+        tm.activated = true;
+        tm.beaconMat.color.setHex(0x00e676);
+        tm.ringMat.color.setHex(0x00e676);
+        storyRuntime.objectivesDone += 1;
+        spawnExplosion(new THREE.Vector3(tm.cfg.x, tm.cfg.y + 1.8, tm.cfg.z), 0x00e676, 14);
+        playTone(740, 0.12, 'triangle', 0.09);
+        setTimeout(() => playTone(980, 0.16, 'triangle', 0.09), 90);
+        vibrate([35, 25, 45]);
+        showStoryLootBanner(`✅ Активирован: ${tm.cfg.label} (${storyRuntime.objectivesDone}/${storyRuntime.objectivesTotal})`, '#00E676');
+      }
+    }
+
+    // 3. Зона удержания / скачивания данных (для миссии 4.2)
+    if (m.type === 'hold' && m.holdZone) {
+      const hz = m.holdZone;
+      const inZone = Math.hypot(playerPos.x - hz.x, playerPos.z - hz.z) <= hz.radius;
+      if (inZone && storyRuntime.holdTimer < storyRuntime.holdRequired) {
+        storyRuntime.holdTimer = Math.min(storyRuntime.holdRequired, storyRuntime.holdTimer + dt);
+        if (storyHoldZoneMesh) storyHoldZoneMesh.material.color.setHex(0x00e676);
+      } else if (storyHoldZoneMesh) {
+        storyHoldZoneMesh.material.color.setHex(0x00e5ff);
+      }
+    }
+
+    updateStoryObjectiveHUD();
+
+    // 4. Проверка выполнения миссии
+    const enemiesCleared = (enemies.length === 0);
+    const terminalsDone = (m.type !== 'terminals') || (storyRuntime.objectivesDone >= storyRuntime.objectivesTotal);
+    const holdDone = (m.type !== 'hold') || (storyRuntime.holdTimer >= storyRuntime.holdRequired);
+
+    if (enemiesCleared && terminalsDone && holdDone) {
+      completeStoryMission();
+    }
+  }
+
+  function completeStoryMission() {
+    if (storyRuntime.completed) return;
+    storyRuntime.completed = true;
+    const m = STORY_MISSIONS[storyRuntime.missionIndex - 1];
+    const sp = saveData.storyProgress;
+
+    if (!sp.completedMissions.includes(m.index)) {
+      sp.completedMissions.push(m.index);
+    }
+    if (m.index < STORY_MISSIONS.length) {
+      sp.unlockedMission = Math.max(sp.unlockedMission || 1, m.index + 1);
+    }
+    saveData.bankCoins = (saveData.bankCoins || 0) + (m.rewardBank || 100);
+    persistSave(true);
+
+    if (m.radioEnd) {
+      showStoryRadio(m.radioEnd.speaker, m.radioEnd.color, m.radioEnd.text, 5500);
+    }
+
+    document.getElementById('story-win-title').textContent = m.index === STORY_MISSIONS.length
+      ? '🏆 КАМПАНИЯ ПРОЙДЕНА!'
+      : `✅ МИССИЯ ${m.code} ВЫПОЛНЕНА!`;
+    document.getElementById('story-win-desc').textContent = m.radioEnd ? m.radioEnd.text : m.objText;
+    document.getElementById('story-win-code').textContent = `${m.code} (${m.title})`;
+    document.getElementById('story-win-kills').textContent = runKills;
+    document.getElementById('story-win-reward').textContent = `+${m.rewardBank} 🏦`;
+
+    const nextBtn = document.getElementById('btn-story-next');
+    if (nextBtn) {
+      if (m.index < STORY_MISSIONS.length) {
+        nextBtn.style.display = 'block';
+        nextBtn.textContent = `▶ МИССИЯ ${STORY_MISSIONS[m.index].code}`;
+      } else {
+        nextBtn.style.display = 'none';
+      }
+    }
+
+    playTone(580, 0.12, 'triangle', 0.1);
+    setTimeout(() => playTone(880, 0.22, 'triangle', 0.1), 110);
+    vibrate([60, 30, 90]);
+    showScreen('STORY_WIN');
+  }
+
+  let selectedStoryChapterTab = 1;
+  function renderStoryScreen() {
+    const sp = saveData.storyProgress;
+    const unlocked = sp.unlockedMission || 1;
+    const completed = sp.completedMissions || [];
+
+    const badge = document.getElementById('story-progress-badge');
+    if (badge) badge.textContent = `Пройдено: ${completed.length} / ${STORY_MISSIONS.length}`;
+
+    // Автовыбор актуальной главы при открытии
+    const defaultChap = Math.min(5, Math.floor((unlocked - 1) / 3) + 1);
+    if (!selectedStoryChapterTab || selectedStoryChapterTab < 1 || selectedStoryChapterTab > 5) {
+      selectedStoryChapterTab = defaultChap;
+    }
+
+    const tabsEl = document.getElementById('story-chapter-tabs');
+    const bannerEl = document.getElementById('story-chap-banner');
+    const listEl = document.getElementById('story-missions-list');
+    if (!tabsEl || !bannerEl || !listEl) return;
+
+    tabsEl.innerHTML = '';
+    STORY_CHAPTERS.forEach(ch => {
+      const firstIdx = (ch.id - 1) * 3 + 1;
+      const isLocked = unlocked < firstIdx;
+      const btn = document.createElement('button');
+      btn.className = 'story-chap-btn' + (ch.id === selectedStoryChapterTab ? ' active' : '') + (isLocked ? ' locked' : '');
+      btn.textContent = isLocked ? `🔒 Гл.${ch.id}` : `Глава ${ch.id}`;
+      btn.onclick = () => {
+        selectedStoryChapterTab = ch.id;
+        renderStoryScreen();
+      };
+      tabsEl.appendChild(btn);
+    });
+
+    const curChap = STORY_CHAPTERS[selectedStoryChapterTab - 1] || STORY_CHAPTERS[0];
+    bannerEl.innerHTML = `
+      <div class="story-chap-title">${curChap.title} • 🗺️ ${curChap.mapName}</div>
+      <div class="story-chap-desc">${curChap.desc}</div>
+    `;
+
+    listEl.innerHTML = '';
+    const chapMissions = STORY_MISSIONS.filter(m => m.chapter === selectedStoryChapterTab);
+    chapMissions.forEach(m => {
+      const isDone = completed.includes(m.index);
+      const isAvail = m.index <= unlocked;
+      const card = document.createElement('div');
+      card.className = 'story-mission-card' + (isDone ? ' completed' : (!isAvail ? ' locked' : ''));
+      card.innerHTML = `
+        <div class="story-m-info">
+          <div class="story-m-title">${isDone ? '✅' : (isAvail ? '🎯' : '🔒')} Миссия ${m.code}: ${m.title}</div>
+          <div class="story-m-obj">${m.objText}</div>
+          <div class="story-m-loot">${m.lootPreview} • Награда: +${m.rewardBank} 🏦</div>
+        </div>
+      `;
+      const playBtn = document.createElement('button');
+      playBtn.className = 'story-play-btn' + (isDone ? ' replay' : '');
+      if (!isAvail) {
+        playBtn.textContent = 'ЗАКРЫТО';
+        playBtn.disabled = true;
+      } else {
+        playBtn.textContent = isDone ? 'ПЕРЕИГРАТЬ' : 'ИГРАТЬ';
+        playBtn.onclick = () => startStoryMission(m.index);
+      }
+      card.appendChild(playBtn);
+      listEl.appendChild(card);
+    });
+  }
+
   function startNewSessionOnBase(forceCheckpointWave = null) {
     enterFullscreenAndLandscape();
+    gameMode = 'ARENA';
+    storyRuntime.active = false;
+    clearStoryWorldObjects();
+    buildArenaMap();
     pickups.forEach(p => scene.remove(p.mesh)); pickups.length = 0;
     particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
     tracers.forEach(t => scene.remove(t.line)); tracers.length = 0;
@@ -5298,6 +6784,22 @@ function initGame() {
     resetRightFirePad(); resetLeftJoystick(); aimTouchId = null;
     damageFlashEl.style.opacity = 0;
     poisonVignette.classList.remove('active'); poisonWarn.classList.remove('show');
+
+    if (gameMode === 'STORY') {
+      const m = STORY_MISSIONS[storyRuntime.missionIndex - 1];
+      document.getElementById('over-desc').textContent = `Миссия ${m ? m.code : ''} провалена! Вы можете повторить попытку с сохранением найденного ранее снаряжения.`;
+      document.getElementById('over-wave').textContent = m ? m.code : '1.1';
+      document.getElementById('over-kills').textContent = runKills;
+      document.getElementById('over-earned').textContent = '0';
+      const bankGainEl = document.getElementById('over-bank-gain');
+      if (bankGainEl) bankGainEl.textContent = '+0';
+      const restartBtnEl = document.getElementById('btn-restart');
+      if (restartBtnEl) restartBtnEl.textContent = '🔄 ПОВТОРИТЬ МИССИЮ';
+      playTone(130, 0.45, 'sawtooth', 0.09);
+      vibrate([180, 70, 200]);
+      showScreen('OVER');
+      return;
+    }
 
     const finalWave = wave;
     const finalKills = runKills;
@@ -5780,7 +7282,9 @@ function initGame() {
         flowUpdateTimer -= dt;
         if (flowUpdateTimer <= 0) { flowUpdateTimer = 0.25; updatePlayerFlowField(); }
 
-        if (waveEnemiesLeft > 0) {
+        if (gameMode === 'STORY') {
+          updateStoryMissionLogic(dt);
+        } else if (waveEnemiesLeft > 0) {
           spawnTimer -= dt;
           if (spawnTimer <= 0 && enemies.length < 11) {
             spawnEnemy(false); waveEnemiesLeft -= 1;
@@ -6428,6 +7932,10 @@ function initGame() {
   }
   startBtn.addEventListener('click', () => startNewSessionOnBase(null));
   document.getElementById('btn-restart').addEventListener('click', () => {
+    if (gameMode === 'STORY') {
+      startStoryMission(storyRuntime.missionIndex || 1);
+      return;
+    }
     const cp = Math.max(1, saveData.maxCheckpoint || 1);
     startNewSessionOnBase(cp);
   });
@@ -6459,12 +7967,21 @@ function initGame() {
 
   document.getElementById('btn-pause-menu').addEventListener('click', () => {
     resetRightFirePad(); resetLeftJoystick(); aimTouchId = null;
+    if (gameMode === 'STORY') {
+      persistSave(false);
+      showScreen('STORY');
+      return;
+    }
     saveData.currentWave = wave;
     if (wave > saveData.bestWave) saveData.bestWave = wave;
     persistSave(true); showScreen('MENU');
   });
 
   function saveProgressOnExit() {
+    if (gameMode === 'STORY') {
+      persistSave(false);
+      return;
+    }
     if (state === 'PLAY' || state === 'SETTINGS' || state === 'SHOP' || state === 'CONTROLS' || state === 'INV') {
       saveData.currentWave = wave;
       if (wave > saveData.bestWave) saveData.bestWave = wave;
@@ -6492,7 +8009,7 @@ function initGame() {
 
   document.getElementById('btn-open-settings').addEventListener('click', () => {
     resetRightFirePad(); resetLeftJoystick(); aimTouchId = null;
-    document.getElementById('settings-weapon-val').textContent = WEAPONS[curWeaponKey].name;
+    document.getElementById('settings-weapon-val').textContent = (curWeaponKey && WEAPONS[curWeaponKey]) ? WEAPONS[curWeaponKey].name : '✊ Без оружия';
     showScreen('SETTINGS');
   });
   document.getElementById('btn-close-settings').addEventListener('click', () => {
