@@ -4206,27 +4206,7 @@ function initGame() {
     if (!isMobileUI) {
       isMobileUI = true;
     
-  document.getElementById('btn-open-story').addEventListener('click', () => {
-    selectedStoryChapterTab = Math.min(5, Math.floor(((saveData.storyProgress.unlockedMission || 1) - 1) / 3) + 1);
-    showScreen('STORY');
-  });
-  document.getElementById('btn-story-back').addEventListener('click', () => showScreen('MENU'));
-  document.getElementById('btn-story-reset').addEventListener('click', () => {
-    if (confirm('Сбросить прогресс сюжетной кампании и найденное в сюжете снаряжение?')) {
-      saveData.storyProgress = JSON.parse(JSON.stringify(DEFAULT_SAVE.storyProgress));
-      selectedStoryChapterTab = 1;
-      persistSave(true);
-      renderStoryScreen();
-    }
-  });
-  document.getElementById('btn-story-win-list').addEventListener('click', () => {
-    selectedStoryChapterTab = Math.min(5, Math.floor(((saveData.storyProgress.unlockedMission || 1) - 1) / 3) + 1);
-    showScreen('STORY');
-  });
-  document.getElementById('btn-story-next').addEventListener('click', () => {
-    const nextIdx = Math.min(STORY_MISSIONS.length, (storyRuntime.missionIndex || 1) + 1);
-    startStoryMission(nextIdx);
-  });
+
 
   syncDeviceUIMode();
       if (state === 'PLAY' || state === 'CONTROLS') showScreen(state);
@@ -8033,6 +8013,28 @@ function initGame() {
   btnSound.addEventListener('click', () => {
     soundOn = !soundOn;
     btnSound.textContent = soundOn ? '🔊 ВКЛ' : '🔇 ВЫКЛ';
+  });
+
+  document.getElementById('btn-open-story').addEventListener('click', () => {
+    selectedStoryChapterTab = Math.min(5, Math.floor(((saveData.storyProgress.unlockedMission || 1) - 1) / 3) + 1);
+    showScreen('STORY');
+  });
+  document.getElementById('btn-story-back').addEventListener('click', () => showScreen('MENU'));
+  document.getElementById('btn-story-reset').addEventListener('click', () => {
+    if (confirm('Сбросить прогресс сюжетной кампании и найденное в сюжете снаряжение?')) {
+      saveData.storyProgress = JSON.parse(JSON.stringify(DEFAULT_SAVE.storyProgress));
+      selectedStoryChapterTab = 1;
+      persistSave(true);
+      renderStoryScreen();
+    }
+  });
+  document.getElementById('btn-story-win-list').addEventListener('click', () => {
+    selectedStoryChapterTab = Math.min(5, Math.floor(((saveData.storyProgress.unlockedMission || 1) - 1) / 3) + 1);
+    showScreen('STORY');
+  });
+  document.getElementById('btn-story-next').addEventListener('click', () => {
+    const nextIdx = Math.min(STORY_MISSIONS.length, (storyRuntime.missionIndex || 1) + 1);
+    startStoryMission(nextIdx);
   });
 
   syncDeviceUIMode();
